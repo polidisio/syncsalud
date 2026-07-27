@@ -204,7 +204,8 @@ struct DashboardView: View {
     // MARK: - Streak Section
 
     private var streakSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let streak = streak
+        return VStack(alignment: .leading, spacing: 12) {
             sectionHeader("dashboard.streak.title".localized(), systemImage: "flame.fill", tint: .orange)
 
             HStack(spacing: 16) {
@@ -398,7 +399,9 @@ struct DashboardView: View {
         guard !sortedDays.isEmpty else { return (0, 0, false) }
 
         let today = calendar.startOfDay(for: Date())
-        let yesterday = calendar.date(byAdding: .day, value: -1, to: today)!
+        guard let yesterday = calendar.date(byAdding: .day, value: -1, to: today) else {
+            return (0, 0, workoutDays.contains(today))
+        }
         let isActiveToday = workoutDays.contains(today)
 
         var currentStreak = 0
@@ -407,7 +410,8 @@ struct DashboardView: View {
         for day in sortedDays {
             if calendar.isDate(day, inSameDayAs: checkDate) {
                 currentStreak += 1
-                checkDate = calendar.date(byAdding: .day, value: -1, to: checkDate)!
+                guard let prevDay = calendar.date(byAdding: .day, value: -1, to: checkDate) else { break }
+                checkDate = prevDay
             } else if day < checkDate {
                 break
             }

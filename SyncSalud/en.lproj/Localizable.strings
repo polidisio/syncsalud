@@ -144,6 +144,27 @@
 "error.vault.noLocalRoot" = "Vault: could not get Application Support";
 "error.vault.badMonth" = "Vault: invalid month '%@'";
 
+/* Workout Types */
+"workout.type.running" = "Running";
+"workout.type.cycling" = "Cycling";
+"workout.type.swimming" = "Swimming";
+"workout.type.walking" = "Walking";
+"workout.type.hiking" = "Hiking";
+"workout.type.yoga" = "Yoga";
+"workout.type.strength" = "Strength Training";
+"workout.type.functional" = "Functional Training";
+"workout.type.dancing" = "Dancing";
+"workout.type.elliptical" = "Elliptical";
+"workout.type.rowing" = "Rowing";
+"workout.type.stair_climbing" = "Stair Climbing";
+"workout.type.pilates" = "Pilates";
+"workout.type.kickboxing" = "Kickboxing";
+"workout.type.surfing" = "Surfing";
+"workout.type.tennis" = "Tennis";
+"workout.type.soccer" = "Soccer";
+"workout.type.basketball" = "Basketball";
+"workout.type.other" = "Other";
+
 /* HealthKit Descriptions (Info.plist) */
 "healthkit.share.description" = "Synctrackers needs access to your workout data to sync with your AI agents.";
 "healthkit.update.description" = "Synctrackers does not write data to HealthKit. It only reads to keep your history synced.";

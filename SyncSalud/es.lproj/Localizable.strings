@@ -145,6 +145,27 @@
 "error.vault.noLocalRoot" = "Vault: no se pudo obtener Application Support";
 "error.vault.badMonth" = "Vault: mes inválido '%@'";
 
+/* Workout Types */
+"workout.type.running" = "Running";
+"workout.type.cycling" = "Ciclismo";
+"workout.type.swimming" = "Natación";
+"workout.type.walking" = "Caminata";
+"workout.type.hiking" = "Trekking";
+"workout.type.yoga" = "Yoga";
+"workout.type.strength" = "Entrenamiento de fuerza";
+"workout.type.functional" = "Entrenamiento funcional";
+"workout.type.dancing" = "Baile";
+"workout.type.elliptical" = "Elíptica";
+"workout.type.rowing" = "Remo";
+"workout.type.stair_climbing" = "Escaladora";
+"workout.type.pilates" = "Pilates";
+"workout.type.kickboxing" = "Kickboxing";
+"workout.type.surfing" = "Surf";
+"workout.type.tennis" = "Tenis";
+"workout.type.soccer" = "Fútbol";
+"workout.type.basketball" = "Básquet";
+"workout.type.other" = "Otro";
+
 /* HealthKit Descriptions (Info.plist) */
 "healthkit.share.description" = "Synctrackers necesita acceso a tus datos de entrenamiento para sincronizarlos con tus agentes de IA.";
 "healthkit.update.description" = "Synctrackers no escribe datos en HealthKit. Solo lee para mantener tu historial sincronizado.";

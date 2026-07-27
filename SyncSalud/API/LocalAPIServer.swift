@@ -397,7 +397,9 @@ final class LocalAPIServer {
         }
 
         let today = calendar.startOfDay(for: Date())
-        let yesterday = calendar.date(byAdding: .day, value: -1, to: today)!
+        guard let yesterday = calendar.date(byAdding: .day, value: -1, to: today) else {
+            return (0, 0, workoutDays.contains(today))
+        }
         let isActiveToday = workoutDays.contains(today)
 
         // Current streak
@@ -407,7 +409,8 @@ final class LocalAPIServer {
         for day in sortedDays {
             if calendar.isDate(day, inSameDayAs: checkDate) {
                 currentStreak += 1
-                checkDate = calendar.date(byAdding: .day, value: -1, to: checkDate)!
+                guard let prevDay = calendar.date(byAdding: .day, value: -1, to: checkDate) else { break }
+                checkDate = prevDay
             } else if day < checkDate {
                 break
             }

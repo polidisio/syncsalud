@@ -166,7 +166,17 @@ final class HealthSyncManager {
         }
 
         // 4. Fetch workouts desde HealthKit
-        let workouts = await healthService.fetchWorkouts(from: fromDate, to: toDate)
+        let workouts: [HKWorkout]
+        do {
+            workouts = try await healthService.fetchWorkouts(from: fromDate, to: toDate)
+        } catch {
+            let msg = "Error al leer HealthKit: \(error.localizedDescription)"
+            await MainActor.run { lastError = msg }
+            // No avanzar lastCompletedSync/hasDoneInitialSync: un fallo real no debe
+            // marcarse como sync exitoso ni saltarse el próximo intento.
+            logSync(type: SyncLog.SyncType.healthKitImport, count: 0, success: false, error: msg)
+            return
+        }
         await MainActor.run { syncProgress = 0.3 }
 
         print("📊 HealthKit devolvió \(workouts.count) workouts desde \(fromDate?.description ?? "inicio")")

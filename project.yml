@@ -37,7 +37,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.saraiba.synctrackers
         PRODUCT_NAME: Synctrackers
         INFOPLIST_FILE: SyncSalud/Info-iOS.plist
-        CODE_SIGN_ENTITLEMENTS: SyncSalud/Synctrackers-iOS.entitlements
+        CODE_SIGN_ENTITLEMENTS: SyncSalud/SyncSalud-iOS.entitlements
         SDKROOT: iphoneos
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
@@ -59,7 +59,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.saraiba.synctrackers.mac
         PRODUCT_NAME: Synctrackers
         INFOPLIST_FILE: SyncSalud/Info-macOS.plist
-        CODE_SIGN_ENTITLEMENTS: SyncSalud/Synctrackers-macOS.entitlements
+        CODE_SIGN_ENTITLEMENTS: SyncSalud/SyncSalud-macOS.entitlements
         SDKROOT: macosx
         ENABLE_HARDENED_RUNTIME: YES
         COMBINE_HIDPI_IMAGES: YES

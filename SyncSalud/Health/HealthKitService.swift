@@ -33,6 +33,41 @@ enum HealthKitAuthorizationState: Equatable {
     case error(String)
 }
 
+/// Errores al leer workouts de HealthKit. Distinguir fallo de "sin datos nuevos"
+/// evita que un sync marque lastCompletedSync como exitoso cuando en realidad falló.
+enum HealthKitFetchError: LocalizedError {
+    case notAuthorized
+    case timeout
+    case queryFailed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .notAuthorized: return "HealthKit no disponible o no autorizado"
+        case .timeout: return "HealthKit tardó demasiado en responder"
+        case .queryFailed(let msg): return msg
+        }
+    }
+}
+
+/// Como OnceResumer pero para continuations que pueden fallar (Result en vez de fallback silencioso).
+private final class OnceThrowingResumer<T: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var done = false
+    private let continuation: CheckedContinuation<T, Error>
+
+    init(_ continuation: CheckedContinuation<T, Error>) {
+        self.continuation = continuation
+    }
+
+    func finish(_ result: Result<T, Error>) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !done else { return }
+        done = true
+        continuation.resume(with: result)
+    }
+}
+
 @Observable
 final class HealthKitService {
     // MARK: - Properties
@@ -132,11 +167,12 @@ final class HealthKitService {
     // MARK: - Lectura de Workouts
 
     /// Lee todos los workouts desde HealthKit en un rango de fechas
-    /// - Returns: Workouts de HealthKit, vacío si hay error o sin permisos
-    func fetchWorkouts(from startDate: Date? = nil, to endDate: Date = Date()) async -> [HKWorkout] {
+    /// - Throws: `HealthKitFetchError` si falla la autorización, la query o hay timeout —
+    ///   nunca devuelve `[]` para un fallo, así el caller no lo confunde con "sin datos nuevos".
+    func fetchWorkouts(from startDate: Date? = nil, to endDate: Date = Date()) async throws -> [HKWorkout] {
         guard isAvailable, isAuthorized, let healthStore else {
             await MainActor.run { lastError = "HealthKit no disponible o no autorizado" }
-            return []
+            throw HealthKitFetchError.notAuthorized
         }
 
         await MainActor.run { isLoading = true }
@@ -152,11 +188,11 @@ final class HealthKitService {
 
         let sortDescriptor = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)
 
-        return await withCheckedContinuation { continuation in
+        return try await withCheckedThrowingContinuation { continuation in
             let store = healthStore
-            let resumer = OnceResumer(continuation, default: [HKWorkout]())
+            let resumer = OnceThrowingResumer<[HKWorkout]>(continuation)
             // 30s timeout — fetch de workouts es el más largo
-            Task { try? await Task.sleep(for: .seconds(30)); resumer.finish(nil) }
+            Task { try? await Task.sleep(for: .seconds(30)); resumer.finish(.failure(HealthKitFetchError.timeout)) }
 
             let query = HKSampleQuery(
                 sampleType: .workoutType(),
@@ -164,7 +200,11 @@ final class HealthKitService {
                 limit: HKObjectQueryNoLimit,
                 sortDescriptors: [sortDescriptor]
             ) { _, samples, error in
-                resumer.finish(error != nil ? nil : samples as? [HKWorkout])
+                if let error {
+                    resumer.finish(.failure(HealthKitFetchError.queryFailed(error.localizedDescription)))
+                } else {
+                    resumer.finish(.success(samples as? [HKWorkout] ?? []))
+                }
             }
 
             store.execute(query)

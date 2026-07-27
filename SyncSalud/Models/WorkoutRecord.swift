@@ -25,27 +25,7 @@ enum WorkoutType: String, CaseIterable, Codable {
     case other = "other"
 
     var displayName: String {
-        switch self {
-        case .running: return "Running"
-        case .cycling: return "Cycling"
-        case .swimming: return "Swimming"
-        case .walking: return "Walking"
-        case .hiking: return "Hiking"
-        case .yoga: return "Yoga"
-        case .strength: return "Strength Training"
-        case .functional: return "Functional Training"
-        case .dancing: return "Dancing"
-        case .elliptical: return "Elliptical"
-        case .rowing: return "Rowing"
-        case .stairClimbing: return "Stair Climbing"
-        case .pilates: return "Pilates"
-        case .kickboxing: return "Kickboxing"
-        case .surfing: return "Surfing"
-        case .tennis: return "Tennis"
-        case .soccer: return "Soccer"
-        case .basketball: return "Basketball"
-        case .other: return "Other"
-        }
+        "workout.type.\(rawValue)".localized()
     }
 
     var sfSymbol: String {
