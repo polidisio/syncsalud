@@ -7,10 +7,18 @@ Opt-in, PostHog Cloud **EU**. Solo contadores/booleanos/categorías — nunca da
 - **Ajustes:** toggle "Compartir uso anónimo", misma preferencia (`@AppStorage("analyticsEnabled")`, por defecto `false`).
 - Sin consentimiento el SDK arranca en `optOut` y no se envía nada.
 
+## IP y geolocalización (no se capturan)
+Objetivo: no guardar la IP ni geolocalizar al usuario. Se hace en dos capas:
+1. **Cliente:** `Analytics.setup()` añade `$geoip_disable = true` a cada evento (`setBeforeSend`), así PostHog no consulta GeoIP ni añade `$geoip_*` (país/ciudad).
+2. **Proyecto (ajuste manual, obligatorio):** PostHog → *Project settings* → *IP data capture configuration* → **Discard client IP data** = ON. El SDK de iOS no puede impedir que el servidor vea la IP de la petición; este ajuste hace que no se almacene (`$ip`). Solo aplica a eventos posteriores al cambio.
+
+Comprobación: abre un evento reciente en *Live events*; no debe traer `$ip` ni propiedades `$geoip_*`.
+
 ## Setup local
 1. `cp Secrets.example.xcconfig Secrets.xcconfig` (gitignored) y pon el **Project token** `phc_…`. Host sin `https://` (`//` rompe un `.xcconfig`).
 2. `xcodegen generate` y build.
-3. Activa el consentimiento y lanza un sync → eventos en PostHog → **Live events** (el SDK envía en lotes; espera ~30 s o pasa la app a segundo plano).
+3. Activa *Discard client IP data* en el proyecto de PostHog (ver arriba).
+4. Activa el consentimiento y lanza un sync → eventos en PostHog → **Live events** (el SDK envía en lotes; espera ~30 s o pasa la app a segundo plano).
 
 ## ¿Qué key uso?
 | Prefijo | Qué es | ¿En la app? |

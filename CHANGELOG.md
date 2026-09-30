@@ -7,6 +7,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 ### Added
 - **Analíticas de uso (PostHog EU), opt-in.** Wrapper `SyncSalud/Analytics/Analytics.swift`; consentimiento explícito en el onboarding ("Compartir uso anónimo" / "Ahora no") y toggle en Ajustes, desactivado por defecto. Eventos: `sync_completed`, `healthkit_auth`, `export_done`, `setting_changed`, `onboarding_completed`, `api_request` (solo ruta), `$screen` y ciclo de vida. Nunca se envían datos de salud. API key vía `Secrets.xcconfig` (gitignored) → Info.plist; `PrivacyInfo.xcprivacy` actualizado. Ver `Docs/ANALYTICS.md`.
 - **Vault automático:** tras cada sync con workouts nuevos o modificados (foreground, background y macOS) `HealthSyncManager` actualiza el vault sin pulsar el botón de Ajustes.
+- Analíticas sin geolocalización: `$geoip_disable` en cada evento; documentado el ajuste de proyecto *Discard client IP data* (`Docs/ANALYTICS.md`).
 - `WorkoutStreak` (`Extensions/`): única implementación de la racha, usada por el Dashboard y `/v1/summary`.
 - Target de tests `SynctrackersTests` (racha).
 - `Docs/ANALYTICS.md` y `Docs/KNOWN_ISSUES.md`.

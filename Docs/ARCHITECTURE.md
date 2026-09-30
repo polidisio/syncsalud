@@ -142,6 +142,7 @@ Un snapshot JSON por mes (`vault-YYYY-MM.json`, meses en hora local) más `index
 - `SyncSalud/Analytics/Analytics.swift`: wrapper único (`setup`, `setEnabled`, `track`, `screen`). Sin consentimiento no se inicializa el envío (`optOut`).
 - Consentimiento: página del onboarding (dos botones, sin nada preseleccionado) y toggle en Ajustes, mismo `@AppStorage("analyticsEnabled")`, por defecto `false`.
 - Configuración: PostHog Cloud EU, sin autocapture ni session replay. La key **pública** (`phc_…`) llega por `Secrets.xcconfig` (gitignored) → `Info.plist` (`PostHogAPIKey`/`PostHogHost`).
+- IP/geolocalización: cada evento lleva `$geoip_disable` (`setBeforeSend`); el almacenamiento de la IP se desactiva con *Discard client IP data* en el proyecto de PostHog.
 - Política de datos: solo contadores, booleanos y categorías. Nunca valores de HealthKit, rutas, textos de error ni queries.
 - Detalle operativo y troubleshooting: `Docs/ANALYTICS.md`.
 
@@ -179,7 +180,7 @@ CloudKit es el canal de transporte, no la base primaria. SwiftData (SQLite local
 
 **Contexto:** se quieren métricas de uso, pero la app maneja datos de salud y prometía "sin telemetría".
 **Decisión:** PostHog Cloud EU, **opt-in** (nunca preactivado), sin autocapture/replay, y solo eventos agregados sin datos de salud. Key pública fuera de git.
-**Consecuencias:** hay que mantener `PrivacyInfo.xcprivacy` y las etiquetas de App Store Connect (Product Interaction + Device ID, Analytics) alineadas; la key nunca puede ser `phx_` (personal) ni `phs_` (secret).
+**Consecuencias:** sin IP ni GeoIP (`$geoip_disable` + ajuste de proyecto); hay que mantener `PrivacyInfo.xcprivacy` y las etiquetas de App Store Connect (Product Interaction + Device ID, Analytics) alineadas; la key nunca puede ser `phx_` (personal) ni `phs_` (secret).
 
 ---
 

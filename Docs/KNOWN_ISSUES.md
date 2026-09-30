@@ -9,6 +9,9 @@ agente Hermes lo consume por LAN. Propuesta: token Bearer (Keychain, visible en 
 ## Builds enviadas con una key inválida/privada
 Las primeras builds de App Store llevaron una `phx_`/`phs_` en el `Info.plist` (extraíble del binario). Revocar esas keys en PostHog y publicar una build con el Project token `phc_`. Ver `Docs/ANALYTICS.md`.
 
+## Ajuste manual en PostHog: descartar IP
+`$geoip_disable` evita la geolocalización, pero que PostHog no almacene la IP (`$ip`) solo se consigue con *Project settings → IP data capture configuration → Discard client IP data*. No es verificable desde el código: comprobar en Live events.
+
 ## Pendientes
 - Sin `HKObserverQuery`/background delivery: los workouts nuevos se recogen al abrir la app (scenePhase),
   con el BG task y en el siguiente sync manual. Requiere entitlement `healthkit.background-delivery`.

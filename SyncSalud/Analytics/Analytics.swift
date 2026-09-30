@@ -27,6 +27,13 @@ enum Analytics {
         config.captureApplicationLifecycleEvents = true
         config.captureScreenViews = false
         config.optOut = !isEnabled
+        // Sin geolocalización: PostHog no enriquece el evento con GeoIP (país/ciudad).
+        // Que no se almacene la IP en sí es un ajuste del proyecto en PostHog
+        // ("Discard client IP data"); el SDK no lo controla. Ver Docs/ANALYTICS.md.
+        config.setBeforeSend { event in
+            event.properties["$geoip_disable"] = true
+            return event
+        }
         PostHogSDK.shared.setup(config)
         isConfigured = true
     }
