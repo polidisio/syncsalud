@@ -39,6 +39,7 @@ struct SynctrackersApp: App {
     @State private var syncManager = HealthSyncManager()
     @State private var cloudSyncStatus = CloudSyncStatusMonitor()
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
+    @Environment(\.scenePhase) private var scenePhase
 
     let container: ModelContainer = AppModelContainer.shared
 
@@ -65,6 +66,13 @@ struct SynctrackersApp: App {
                 .environment(healthService)
                 .environment(syncManager)
                 .environment(cloudSyncStatus)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Workouts de apps de terceros llegan a Salud con la app suspendida: sync al volver
+            // (el throttle de 5 min de syncFromHealthKit evita repetir).
+            if phase == .active, hasCompletedOnboarding, healthService.isAuthorized {
+                Task { await syncManager.syncFromHealthKit() }
+            }
         }
         #if os(macOS)
         .windowStyle(.titleBar)

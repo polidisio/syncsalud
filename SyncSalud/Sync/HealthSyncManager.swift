@@ -2,6 +2,9 @@ import Foundation
 import HealthKit
 import SwiftData
 import Observation
+#if os(iOS)
+import UIKit
+#endif
 
 @Observable
 final class HealthSyncManager {
@@ -21,7 +24,11 @@ final class HealthSyncManager {
     private(set) var backfillProgress: Int = 0
     private var backfillTask: Task<Void, Never>?
 
-    /// Fecha del último sync completada (no iniciada)
+    /// Apps de terceros (Strava, Garmin…) escriben en Salud con retraso: un workout puede llegar
+    /// con startDate anterior al último sync. Se relee esta ventana; el dedup por healthKitID evita repetidos.
+    private static let incrementalLookback: TimeInterval = 30 * 24 * 3600
+
+    /// Fecha de INICIO del último sync completado (cursor; no es el momento de guardado)
     private var lastCompletedSync: Date? {
         get { UserDefaults.standard.object(forKey: "lastCompletedSync") as? Date }
         set { UserDefaults.standard.set(newValue, forKey: "lastCompletedSync") }
@@ -145,8 +152,8 @@ final class HealthSyncManager {
             fromDate = explicitFrom
             toDate = explicitTo
         } else if hasDoneInitialSync, let last = lastCompletedSync, !force {
-            // Sync incremental: desde el último sync
-            fromDate = last
+            // Sync incremental: desde el último sync menos la ventana de lookback
+            fromDate = last.addingTimeInterval(-Self.incrementalLookback)
             toDate = Date()
         } else if !force {
             // Primer sync automático: solo el último año
@@ -166,6 +173,8 @@ final class HealthSyncManager {
         }
 
         // 4. Fetch workouts desde HealthKit
+        // Cursor = inicio del fetch: lo que HealthKit reciba durante el sync se releerá en el siguiente.
+        let syncStart = Date()
         let workouts: [HKWorkout]
         do {
             workouts = try await healthService.fetchWorkouts(from: fromDate, to: toDate)
@@ -182,26 +191,40 @@ final class HealthSyncManager {
         print("📊 HealthKit devolvió \(workouts.count) workouts desde \(fromDate?.description ?? "inicio")")
 
         guard !workouts.isEmpty else {
-            lastCompletedSync = Date()
+            #if os(iOS)
+            // Con el móvil bloqueado Salud no es legible y devuelve vacío: no avanzar el cursor.
+            if !UIApplication.shared.isProtectedDataAvailable {
+                logSync(type: SyncLog.SyncType.healthKitImport, count: 0, success: false, error: "Datos protegidos no disponibles")
+                return
+            }
+            #endif
+            lastCompletedSync = syncStart
             hasDoneInitialSync = true
             logSync(type: SyncLog.SyncType.healthKitImport, count: 0, success: true)
             return
         }
 
         // 5. Obtener healthKitIDs existentes para deduplicación
-        var existingIDs = fetchExistingHealthKitIDs(context: modelContext)
+        var existing = fetchExistingRecords(context: modelContext)
         await MainActor.run { syncProgress = 0.4 }
 
         // 6. Mapear y filtrar duplicados
         var newCount = 0
         var skipCount = 0
+        var updatedCount = 0
 
         for (index, hkWorkout) in workouts.enumerated() {
             let hkID = hkWorkout.uuid.uuidString
 
-            if existingIDs.contains(hkID) {
-                skipCount += 1
-                continue  // Ya existe, no hacer nada
+            if let record = existing[hkID] {
+                // Ya existe: actualizar solo si Salud lo modificó (p.ej. Strava reescribe el workout)
+                if record.differs(from: hkWorkout) {
+                    updateRecord(record, from: hkWorkout)
+                    updatedCount += 1
+                } else {
+                    skipCount += 1
+                }
+                continue
             }
 
             // Crear nuevo registro
@@ -216,7 +239,7 @@ final class HealthSyncManager {
             }
 
             modelContext.insert(record)
-            existingIDs.insert(hkID)
+            existing[hkID] = record
             newCount += 1
 
             // Guardar progreso cada 50 inserts
@@ -239,7 +262,7 @@ final class HealthSyncManager {
             try modelContext.save()
             let now = Date()
             let finalCount = newCount
-            lastCompletedSync = now
+            lastCompletedSync = syncStart
             hasDoneInitialSync = true
             await MainActor.run {
                 lastSyncDate = now
@@ -247,8 +270,8 @@ final class HealthSyncManager {
                 syncProgress = 1.0
             }
             logSync(type: SyncLog.SyncType.healthKitImport, count: finalCount, success: true)
-            print("✅ Sync completado: \(finalCount) nuevos, \(skipCount) ya existían")
-            if finalCount > 0 {
+            print("✅ Sync completado: \(finalCount) nuevos, \(updatedCount) actualizados, \(skipCount) sin cambios")
+            if finalCount > 0 || updatedCount > 0 {
                 await MainActor.run { needsVaultRefresh = true }
             }
         } catch {
@@ -291,27 +314,27 @@ final class HealthSyncManager {
         }
     }
 
-    private func fetchExistingHealthKitIDs(context: ModelContext) -> Set<String> {
+    private func fetchExistingRecords(context: ModelContext) -> [String: WorkoutRecord] {
         let descriptor = FetchDescriptor<WorkoutRecord>(
             predicate: #Predicate { $0.healthKitID != nil }
         )
 
-        guard let records = try? context.fetch(descriptor) else { return [] }
-        return Set(records.compactMap { $0.healthKitID })
-    }
-
-    private func findWorkout(byHealthKitID id: String, context: ModelContext) -> WorkoutRecord? {
-        let predicate = #Predicate<WorkoutRecord> { $0.healthKitID == id }
-        let descriptor = FetchDescriptor<WorkoutRecord>(predicate: predicate)
-        return try? context.fetch(descriptor).first
+        guard let records = try? context.fetch(descriptor) else { return [:] }
+        return records.reduce(into: [:]) { dict, record in
+            if let id = record.healthKitID { dict[id] = dict[id] ?? record }
+        }
     }
 
     private func updateRecord(_ record: WorkoutRecord, from hkWorkout: HKWorkout) {
-        record.startDate = hkWorkout.startDate
-        record.endDate = hkWorkout.endDate
-        record.duration = hkWorkout.duration
-        record.calories = hkWorkout.totalEnergyBurned?.doubleValue(for: .kilocalorie())
-        record.distance = hkWorkout.totalDistance?.doubleValue(for: .meter())
+        let fresh = WorkoutRecord.fromHKWorkout(hkWorkout)
+        record.workoutType = fresh.workoutType
+        record.startDate = fresh.startDate
+        record.endDate = fresh.endDate
+        record.duration = fresh.duration
+        record.calories = fresh.calories
+        record.distance = fresh.distance
+        record.distanceUnit = fresh.distanceUnit
+        record.source = fresh.source
         record.updatedAt = Date()
     }
 

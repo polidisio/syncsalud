@@ -158,7 +158,10 @@ struct SettingsView: View {
                     Button {
                         Task {
                             if dateFilterEnabled {
-                                await syncManager.syncFromHealthKit(force: true, from: syncFromDate, to: syncToDate)
+                                let cal = Calendar.current
+                                let from = cal.startOfDay(for: syncFromDate)
+                                let to = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: syncToDate)) ?? syncToDate
+                                await syncManager.syncFromHealthKit(force: true, from: from, to: min(to, Date()))
                             } else {
                                 await syncManager.syncFromHealthKit(force: true)
                             }

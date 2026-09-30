@@ -189,6 +189,18 @@ extension WorkoutRecord {
 // MARK: - HealthKit Mapping
 
 extension WorkoutRecord {
+    /// true si el workout de Salud difiere del guardado (edición posterior de la app origen).
+    func differs(from workout: HKWorkout) -> Bool {
+        let fresh = WorkoutRecord.fromHKWorkout(workout)
+        return abs(duration - fresh.duration) > 1
+            || abs(endDate.timeIntervalSince(fresh.endDate)) > 1
+            || abs(startDate.timeIntervalSince(fresh.startDate)) > 1
+            || calories != fresh.calories
+            || distance != fresh.distance
+            || workoutType != fresh.workoutType
+            || source != fresh.source
+    }
+
     static func fromHKWorkout(_ workout: HKWorkout) -> WorkoutRecord {
         let type = workout.workoutActivityType.syncSaludType
 
@@ -203,7 +215,7 @@ extension WorkoutRecord {
             calories: calories,
             distance: distance,
             distanceUnit: distance != nil ? "meters" : nil,
-            source: "healthkit",
+            source: workout.sourceRevision.source.name,
             healthKitID: workout.uuid.uuidString,
             syncStatus: SyncStatus.pending.rawValue
         )
