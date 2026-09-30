@@ -83,12 +83,6 @@ struct VaultSectionView: View {
             ShareSheet(items: shareItems)
         }
         #endif
-        .onChange(of: syncManager.needsVaultRefresh) { _, needed in
-            if needed {
-                syncManager.clearVaultRefreshFlag()
-                Task { await refresh() }
-            }
-        }
         .task {
             loadState()
         }

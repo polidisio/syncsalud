@@ -18,7 +18,6 @@ final class HealthSyncManager {
     private(set) var lastSyncCount = 0
     private(set) var lastError: String?
     private(set) var syncProgress: Double = 0
-    private(set) var needsVaultRefresh = false
 
     private(set) var isBackfilling = false
     private(set) var backfillProgress: Int = 0
@@ -44,10 +43,6 @@ final class HealthSyncManager {
 
     func configure(with context: ModelContext) {
         self.modelContext = context
-    }
-
-    func clearVaultRefreshFlag() {
-        needsVaultRefresh = false
     }
 
     // MARK: - HR Backfill
@@ -80,6 +75,7 @@ final class HealthSyncManager {
                     from: record.startDate, to: record.endDate
                 ) {
                     record.avgHeartRate = hr
+                    record.updatedAt = Date()  // para que el vault reescriba el mes
                     updated += 1
                     let count = updated
                     await MainActor.run { self.backfillProgress = count }
@@ -88,7 +84,10 @@ final class HealthSyncManager {
                     try? context.save()
                 }
             }
-            if updated > 0 { try? context.save() }
+            if updated > 0 {
+                try? context.save()
+                await self.refreshVault(context: context)
+            }
             print("📊 HR backfill completado: \(updated)/\(records.count) actualizados")
         }
     }
@@ -272,7 +271,7 @@ final class HealthSyncManager {
             logSync(type: SyncLog.SyncType.healthKitImport, count: finalCount, success: true)
             print("✅ Sync completado: \(finalCount) nuevos, \(updatedCount) actualizados, \(skipCount) sin cambios")
             if finalCount > 0 || updatedCount > 0 {
-                await MainActor.run { needsVaultRefresh = true }
+                await refreshVault(context: modelContext)
             }
         } catch {
             let msg = "Error al guardar: \(error.localizedDescription)"
@@ -283,6 +282,17 @@ final class HealthSyncManager {
     }
 
     // MARK: - Helpers
+
+    /// Actualiza el vault local tras cambios en los datos. Inline (no Task suelta) para que
+    /// el sync en background no termine antes de escribir los snapshots.
+    private func refreshVault(context: ModelContext) async {
+        do {
+            let result = try await VaultManager.shared.refreshAll(modelContext: context)
+            print("📤 Vault actualizado: \(result.monthsWritten.count) meses escritos")
+        } catch {
+            print("⚠️ Vault no actualizado: \(error.localizedDescription)")
+        }
+    }
 
     /// Elimina duplicados basándose en healthKitID, manteniendo el más reciente
     private func cleanDuplicates(context: ModelContext) {

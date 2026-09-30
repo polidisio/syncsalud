@@ -33,7 +33,7 @@ final class VaultManager {
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = TimeZone(secondsFromGMT: 0)
+        f.timeZone = .current  // meses en hora local (antes GMT: un workout de la noche caía en el mes equivocado)
         f.dateFormat = "yyyy-MM"
         return f
     }()
@@ -72,14 +72,16 @@ final class VaultManager {
 
     var isICloudMirroring: Bool { iCloudSnapshotsURL != nil }
 
-    /// Resuelve el container iCloud una sola vez en background (url(forUbiquityContainerIdentifier:) bloquea).
-    private func resolveICloudContainerIfNeeded() {
+    /// Resuelve el container iCloud una sola vez (url(forUbiquityContainerIdentifier:) bloquea, va en background).
+    /// Es async y se espera al inicio de cada refresh: en un arranque BG en frío el primer refresh
+    /// no debe escribir "solo local" por no tener aún el container.
+    private func resolveICloudContainerIfNeeded() async {
         guard _cachedICloudContainerURL == nil,
               fm.ubiquityIdentityToken != nil else { return }
-        Task.detached(priority: .background) {
-            let url = FileManager.default.url(forUbiquityContainerIdentifier: nil)
-            await MainActor.run { [weak self] in self?._cachedICloudContainerURL = url }
-        }
+        let url = await Task.detached(priority: .utility) {
+            FileManager.default.url(forUbiquityContainerIdentifier: nil)
+        }.value
+        await MainActor.run { self._cachedICloudContainerURL = url }
     }
 
     private(set) var lastICloudError: String?
@@ -169,10 +171,24 @@ final class VaultManager {
     }
 
     /// Recorre todos los meses con datos y reescribe solo los que cambiaron.
-    /// Llamar desde foreground o desde la BG task.
+    /// Llamar desde foreground, sync o BG task. Las llamadas se serializan: index.json es
+    /// read-modify-write y varios refresh concurrentes (sync + botón + BG) se pisarían.
     @discardableResult
     func refreshAll(modelContext: ModelContext) async throws -> VaultRefreshResult {
-        resolveICloudContainerIfNeeded()
+        let previous: Task<Void, Never>? = tailLock.withLock { refreshTail }
+        let task = Task { () throws -> VaultRefreshResult in
+            _ = await previous?.value
+            return try await self.performRefreshAll(modelContext: modelContext)
+        }
+        tailLock.withLock { refreshTail = Task { _ = try? await task.value } }
+        return try await task.value
+    }
+
+    private let tailLock = NSLock()
+    private var refreshTail: Task<Void, Never>?
+
+    private func performRefreshAll(modelContext: ModelContext) async throws -> VaultRefreshResult {
+        await resolveICloudContainerIfNeeded()
         _ = ensureDirectories()
 
         // 1. Bounds: mes más antiguo con datos → mes actual.
@@ -191,6 +207,7 @@ final class VaultManager {
         // 2. Iterar meses en orden cronológico.
         let months = monthRange(from: fromYearMonth, to: toYearMonth)
         for ym in months {
+            try Task.checkCancellation()
             let (start, end) = try monthInterval(yearMonth: ym)
 
             // latestUpdatedAt para este mes
@@ -250,7 +267,7 @@ final class VaultManager {
     /// Fuerza la reescritura de un mes puntual. Devuelve la URL local del snapshot resultante.
     @discardableResult
     func refreshMonth(_ yearMonth: String, modelContext: ModelContext) async throws -> URL? {
-        resolveICloudContainerIfNeeded()
+        await resolveICloudContainerIfNeeded()
         _ = ensureDirectories()
         let (start, end) = try monthInterval(yearMonth: yearMonth)
         let descriptor = FetchDescriptor<WorkoutRecord>(
@@ -309,15 +326,16 @@ final class VaultManager {
             do {
                 // BUG-001: NSFileCoordinator coordina con bird; BUG-007: tmp fuera del container
                 try writeWithCoordinator(data: data, to: finalURL)
-                lastICloudError = nil
-                lastICloudSyncDate = Date()
+                await MainActor.run { self.lastICloudError = nil; self.lastICloudSyncDate = Date() }
                 return true
             } catch {
                 if attempt < 2 {
                     let delay = UInt64(pow(2.0, Double(attempt))) * 1_000_000_000
                     try? await Task.sleep(nanoseconds: delay)
+                    if Task.isCancelled { return false }
                 } else {
-                    lastICloudError = error.localizedDescription
+                    let message = error.localizedDescription
+                    await MainActor.run { self.lastICloudError = message }
                     print("Vault: mirror iCloud falló para \(yearMonth) tras 3 intentos: \(error.localizedDescription)")
                 }
             }
@@ -410,7 +428,7 @@ final class VaultManager {
         guard let fromDate = indexFormatter.date(from: from),
               let toDate = indexFormatter.date(from: to) else { return [from, to] }
         var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(identifier: "GMT")!
+        cal.timeZone = .current
         var current = fromDate
         while current <= toDate {
             result.append(indexFormatter.string(from: current))
@@ -425,7 +443,7 @@ final class VaultManager {
             throw VaultError.badMonthString(yearMonth)
         }
         var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(identifier: "GMT")!
+        cal.timeZone = .current
         guard let next = cal.date(byAdding: .month, value: 1, to: monthStart) else {
             throw VaultError.badMonthString(yearMonth)
         }
