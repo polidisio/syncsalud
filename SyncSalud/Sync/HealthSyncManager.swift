@@ -209,7 +209,7 @@ final class HealthSyncManager {
         guard !workouts.isEmpty else {
             #if os(iOS)
             // Con el móvil bloqueado Salud no es legible y devuelve vacío: no avanzar el cursor.
-            if !UIApplication.shared.isProtectedDataAvailable {
+            if !(await MainActor.run { UIApplication.shared.isProtectedDataAvailable }) {
                 logSync(context: modelContext, type: SyncLog.SyncType.healthKitImport, count: 0, success: false, error: "Datos protegidos no disponibles")
                 return
             }
