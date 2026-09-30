@@ -6,6 +6,9 @@ sin auth ni validación de `Host`; `/v1/export` devuelve todo el historial. Se m
 agente Hermes lo consume por LAN. Propuesta: token Bearer (Keychain, visible en Ajustes) + validar
 `Host`, o `requiredLocalEndpoint = 127.0.0.1` si Hermes pasa a correr en el mismo Mac.
 
+## Builds enviadas con una key inválida/privada
+Las primeras builds de App Store llevaron una `phx_`/`phs_` en el `Info.plist` (extraíble del binario). Revocar esas keys en PostHog y publicar una build con el Project token `phc_`. Ver `Docs/ANALYTICS.md`.
+
 ## Pendientes
 - Sin `HKObserverQuery`/background delivery: los workouts nuevos se recogen al abrir la app (scenePhase),
   con el BG task y en el siguiente sync manual. Requiere entitlement `healthkit.background-delivery`.

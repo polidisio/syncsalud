@@ -21,11 +21,11 @@ Entidad principal que representa un entrenamiento individual.
 | `avgHeartRate` | `Double?` | Frecuencia cardíaca promedio (bpm) | `145.0` |
 | `maxHeartRate` | `Double?` | Frecuencia cardíaca máxima (bpm) | `172.0` |
 | `minHeartRate` | `Double?` | Frecuencia cardíaca mínima (bpm) | `98.0` |
-| `source` | `String` | Origen del dato | `"healthkit"` |
+| `source` | `String` | Nombre de la app origen del workout (`HKSource.name`); `"healthkit"` en registros antiguos | `"Apple Watch"`, `"Strava"` |
 | `healthKitID` | `String?` | UUID del workout en HealthKit (para dedup) | `"HKUUID..."` |
 | `metadata` | `Data?` | JSON blob con datos extras | `{"weather": "sunny"}` |
 | `createdAt` | `Date` | Fecha de creación en SyncSalud | |
-| `updatedAt` | `Date` | Última modificación | |
+| `updatedAt` | `Date` | Última modificación (también al editar el workout en Salud o rellenar HR; el vault se basa en él para reescribir un mes) | |
 | `syncStatus` | `String` | Estado de sync: `"synced"`, `"pending"`, `"failed"` | |
 
 ### 1.2 `WorkoutMetric`

@@ -25,6 +25,8 @@
 | Fuente de datos | HealthKit |
 | Background sync | `BGTaskScheduler` (iOS) |
 | Reports | Resend (email mensual) |
+| Analytics | PostHog Cloud EU (`posthog-ios`), **opt-in**, key pública `phc_` vía `Secrets.xcconfig` |
+| Proyecto | XcodeGen (`project.yml`); `*.xcodeproj` no se versiona → `xcodegen generate` |
 
 **Targets Xcode:**
 - `SyncSalud iOS` → `com.saraiba.syncsalud.app`
@@ -41,7 +43,9 @@ syncsalud/
 │   ├── PRD.md              # Product Requirements
 │   ├── ARCHITECTURE.md      # Arquitectura técnica (leer primero)
 │   ├── DATA_MODEL.md        # Modelo de datos SwiftData + HealthKit
-│   └── IMPLEMENTATION_PLAN.md
+│   ├── IMPLEMENTATION_PLAN.md
+│   ├── ANALYTICS.md         # PostHog: consent, keys, troubleshooting
+│   └── KNOWN_ISSUES.md      # Riesgos y pendientes (leer antes de tocar la API)
 ├── SyncSalud/
 │   ├── SyncSaludApp.swift   # Entry point
 │   ├── Models/
@@ -55,8 +59,13 @@ syncsalud/
 │   │   └── BackgroundSyncManager.swift # BGTaskScheduler
 │   ├── API/
 │   │   └── LocalAPIServer.swift   # NWListener — solo macOS
+│   ├── Analytics/
+│   │   └── Analytics.swift        # Wrapper PostHog (opt-in)
+│   ├── Extensions/
+│   │   └── WorkoutStreak.swift    # Racha (Dashboard + /v1/summary)
 │   ├── Export/
-│   │   └── JSONExporter.swift
+│   │   ├── JSONExporter.swift
+│   │   └── VaultManager.swift     # Vault mensual (se refresca tras cada sync)
 │   └── UI/
 │       ├── ContentView.swift
 │       ├── DashboardView.swift
@@ -169,7 +178,8 @@ Sé directo: "Añade validación al form" — no necesitas explicar contexto.
 
 - **NUNCA hardcodear** credenciales — usar `.env` y nunca commitearlo
 - **NUNCA exponer** tokens en logs o errores
-- La API local solo escucha en `127.0.0.1` — no exponer a red
+- **Analytics:** solo el Project token `phc_`; nunca `phx_`/`phs_` en la app. `Secrets.xcconfig` está gitignored (usar `Secrets.example.xcconfig`). Eventos sin datos de salud, siempre opt-in
+- La API local está pensada para `127.0.0.1`, pero **hoy el listener escucha en todas las interfaces y sin auth** (Hermes la usa por LAN en `192.168.1.201`). Decisión consciente, riesgo y propuesta en `Docs/KNOWN_ISSUES.md`
 - Resend API key: configurar via environment variable
 
 ---
@@ -202,5 +212,5 @@ El agente que conecta con la API:
 
 ---
 
-*Último actualizado: 2026-06-06*
+*Último actualizado: 2026-09-30*
 *Basado en video de Boris (Anthropic) + documentación del proyecto*

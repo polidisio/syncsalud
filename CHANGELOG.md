@@ -4,6 +4,34 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- **Analíticas de uso (PostHog EU), opt-in.** Wrapper `SyncSalud/Analytics/Analytics.swift`; consentimiento explícito en el onboarding ("Compartir uso anónimo" / "Ahora no") y toggle en Ajustes, desactivado por defecto. Eventos: `sync_completed`, `healthkit_auth`, `export_done`, `setting_changed`, `onboarding_completed`, `api_request` (solo ruta), `$screen` y ciclo de vida. Nunca se envían datos de salud. API key vía `Secrets.xcconfig` (gitignored) → Info.plist; `PrivacyInfo.xcprivacy` actualizado. Ver `Docs/ANALYTICS.md`.
+- **Vault automático:** tras cada sync con workouts nuevos o modificados (foreground, background y macOS) `HealthSyncManager` actualiza el vault sin pulsar el botón de Ajustes.
+- `WorkoutStreak` (`Extensions/`): única implementación de la racha, usada por el Dashboard y `/v1/summary`.
+- Target de tests `SynctrackersTests` (racha).
+- `Docs/ANALYTICS.md` y `Docs/KNOWN_ISSUES.md`.
+
+### Changed
+- Sync incremental relee una ventana de 30 días (`incrementalLookback`) y el cursor `lastCompletedSync` es el **inicio** del fetch, no el momento de guardado.
+- `WorkoutRecord.source` guarda el nombre de la app origen (Apple Watch, Strava…) en vez de `"healthkit"` fijo; visible en la API y en el JSON.
+- Los meses del vault se agrupan en hora local (antes GMT).
+- La racha se calcula sobre todo el historial (la API la limitaba a 1 año).
+- `DashboardView` usa un `@Query` ya ordenado en lugar de reordenar en cada render.
+
+### Fixed (sync)
+- **Workouts de apps de terceros (Strava, Garmin…) que no aparecían:** el sync solo pedía workouts con `startDate` posterior al último sync, pero esas apps escriben en Salud con retraso. Además no avanzaba el cursor de forma segura con el móvil bloqueado (resultado vacío) y no había sync al volver a la app; ahora se sincroniza en `scenePhase == .active`.
+- Workouts editados en Salud después de importarlos ahora se actualizan (antes `updateRecord` era código muerto).
+- El rango del sync manual se normaliza a días completos (inicio/fin de día).
+- Dos syncs simultáneos podían duplicar registros: el guard `isSyncing` ahora es atómico y previo a cualquier `await`.
+- `logSync` y `LocalAPIServer` usaban el `ModelContext` de la UI fuera del main actor; ahora crean el suyo sobre el container compartido. La API ya no responde 503 durante el onboarding y libera el listener antes de reintentar.
+- El sync respeta la cancelación del background task y no avanza el cursor si se cancela.
+- El backfill de frecuencia cardíaca reelegía siempre los mismos 200 workouts; ahora usa cursor, actualiza `updatedAt` (el vault reescribe el mes) y guarda solo con progreso real.
+- `VaultManager`: refreshes serializados (`index.json` es read-modify-write), espera la resolución del container iCloud antes de escribir, respeta la cancelación y publica el estado iCloud en el main actor.
+- `parseQuery` ignoraba parámetros con `=` en el valor.
+
+### Removed
+- `needsVaultRefresh`/`clearVaultRefreshFlag`, `workoutTypesToRead` y `setupScheduledExportIfNeeded` (código muerto).
+
 ### Fixed
 - `HealthKitService.fetchWorkouts` ahora lanza `HealthKitFetchError` en vez de devolver `[]` silenciosamente ante error/timeout de la query. `HealthSyncManager` ya no avanza `lastCompletedSync` ni marca el sync como exitoso cuando la lectura de HealthKit falló — antes un fallo real quedaba indistinguible de "sin workouts nuevos" y se perdía sin que el usuario se enterara.
 - `WorkoutType.displayName` estaba hardcodeado en inglés pese a existir infraestructura de localización (`.localized()`). Ahora usa claves `workout.type.*` en `Localizable.strings` (en/es).

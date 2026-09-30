@@ -101,8 +101,10 @@ print(f"Calorías: {workout.get('calories', 'N/A')}")
 1. Abrí el proyecto en Xcode 15+
 2. Configurá tu Team en los targets iOS y macOS
 3. Asegurate de que el iCloud Container esté en tu cuenta
-4. Corré en simulador o dispositivo real
-5. Habilitá permisos de HealthKit al primer inicio
+4. Copiá `Secrets.example.xcconfig` a `Secrets.xcconfig` (gitignored) y, si querés analíticas, poné tu Project token `phc_…` de PostHog — ver [ANALYTICS.md](Docs/ANALYTICS.md). Sin key la app funciona igual, sin enviar nada
+5. `xcodegen generate` (el `.xcodeproj` no está versionado; ver `Scripts/setup.sh`)
+6. Corré en simulador o dispositivo real
+7. Habilitá permisos de HealthKit al primer inicio
 
 ### Requisitos
 
@@ -117,12 +119,14 @@ print(f"Calorías: {workout.get('calories', 'N/A')}")
 - [ARCHITECTURE.md](Docs/ARCHITECTURE.md) — Decisiones técnicas y componentes
 - [DATA_MODEL.md](Docs/DATA_MODEL.md) — Modelo de datos SwiftData + HealthKit
 - [IMPLEMENTATION_PLAN.md](Docs/IMPLEMENTATION_PLAN.md) — Plan por fases
+- [ANALYTICS.md](Docs/ANALYTICS.md) — Analíticas opt-in (PostHog), keys y troubleshooting
+- [KNOWN_ISSUES.md](Docs/KNOWN_ISSUES.md) — Riesgos y pendientes conocidos
 
 ## Privacidad
 
 - **Todos los datos viven en tu dispositivo y en tu iCloud privado**
-- No hay backend. Analíticas de uso anónimas (PostHog EU) **opt-in**, desactivadas por defecto; nunca incluyen datos de salud
-- La API local solo escucha en `127.0.0.1` — no es accesible desde la red
+- No hay backend. Analíticas de uso anónimas (PostHog EU) **opt-in**, se piden en el onboarding y están desactivadas por defecto; nunca incluyen datos de salud
+- La API local está pensada para `127.0.0.1`, pero hoy el listener escucha en todas las interfaces y sin autenticación — ver [KNOWN_ISSUES.md](Docs/KNOWN_ISSUES.md) antes de usar la app en redes no confiables
 - CloudKit usa el contenedor privado de tu Apple ID (cifrado de extremo a extremo)
 - El código está en este repo — auditable y modificable
 

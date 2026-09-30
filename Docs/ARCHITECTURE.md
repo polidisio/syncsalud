@@ -97,7 +97,7 @@
 - `from` / `to` — rango de fechas (ISO 8601)
 - `limit` / `offset` — paginación
 
-**Seguridad:** Solo escucha en `127.0.0.1:8080`. Sin autenticación (es local). El servidor se inicia automáticamente al abrir la app en macOS y se detiene al cerrarla.
+**Seguridad:** el diseño es local (`127.0.0.1:8080`, sin autenticación), **pero la implementación actual del `NWListener` escucha en todas las interfaces** y no valida `Host`. Se mantiene así porque el agente Hermes consume la API por LAN; ver riesgo y propuesta en `Docs/KNOWN_ISSUES.md`. Cada request usa su propio `ModelContext`. El servidor se inicia automáticamente al abrir la app en macOS y se detiene al cerrarla.
 
 ### 2.5 JSON Exporter
 
@@ -124,6 +124,26 @@
 **Tecnología:** `BGTaskScheduler` en iOS.
 
 **Configuración por defecto:** Sincronizar cada 6 horas (configurable en Settings).
+
+### 2.6.1 Sincronización HealthKit → SwiftData (`HealthSyncManager`)
+
+- **Disparadores:** arranque, `scenePhase == .active` (throttle 5 min), pull-to-refresh/botones, `BGProcessingTask` en iOS. No hay `HKObserverQuery` todavía (ver `Docs/KNOWN_ISSUES.md`).
+- **Cursor:** `lastCompletedSync` = inicio del último fetch. El sync incremental relee `cursor - 30 días` (`incrementalLookback`) porque apps como Strava escriben en Salud con retraso; el dedup por `healthKitID` evita repetidos.
+- **Existentes:** si el workout ya existe y difiere (duración, fechas, calorías, distancia, tipo, origen) se actualiza; `source` es el nombre de la app origen.
+- **Concurrencia:** un gate atómico impide dos syncs a la vez; cada sync usa su propio `ModelContext(AppModelContainer.shared)`, nunca el de la UI. Respeta `Task.isCancelled` sin avanzar el cursor. En iOS, un resultado vacío con datos protegidos no disponibles (móvil bloqueado) no avanza el cursor.
+- **Tras guardar:** limpia duplicados y actualiza el vault (2.6.2).
+
+### 2.6.2 Vault local (`VaultManager`)
+
+Un snapshot JSON por mes (`vault-YYYY-MM.json`, meses en hora local) más `index.json`, en `Application Support/SyncSalud/Vault/`; en iOS se espeja al contenedor iCloud Documents. `refreshAll` es idempotente (solo reescribe meses cuyo `updatedAt`/conteo cambió), se serializa entre llamadas y se ejecuta **automáticamente al terminar cada sync con cambios** y al terminar el backfill de HR; el botón de Ajustes sigue disponible.
+
+### 2.7 Analytics (PostHog, opt-in)
+
+- `SyncSalud/Analytics/Analytics.swift`: wrapper único (`setup`, `setEnabled`, `track`, `screen`). Sin consentimiento no se inicializa el envío (`optOut`).
+- Consentimiento: página del onboarding (dos botones, sin nada preseleccionado) y toggle en Ajustes, mismo `@AppStorage("analyticsEnabled")`, por defecto `false`.
+- Configuración: PostHog Cloud EU, sin autocapture ni session replay. La key **pública** (`phc_…`) llega por `Secrets.xcconfig` (gitignored) → `Info.plist` (`PostHogAPIKey`/`PostHogHost`).
+- Política de datos: solo contadores, booleanos y categorías. Nunca valores de HealthKit, rutas, textos de error ni queries.
+- Detalle operativo y troubleshooting: `Docs/ANALYTICS.md`.
 
 ---
 
@@ -154,6 +174,12 @@ CloudKit es el canal de transporte, no la base primaria. SwiftData (SQLite local
 - Funcionamiento offline
 - Control de migraciones
 - Que la app funcione sin iCloud (simplemente no sincroniza)
+
+### ADR-4: Analíticas opt-in en un producto local-first
+
+**Contexto:** se quieren métricas de uso, pero la app maneja datos de salud y prometía "sin telemetría".
+**Decisión:** PostHog Cloud EU, **opt-in** (nunca preactivado), sin autocapture/replay, y solo eventos agregados sin datos de salud. Key pública fuera de git.
+**Consecuencias:** hay que mantener `PrivacyInfo.xcprivacy` y las etiquetas de App Store Connect (Product Interaction + Device ID, Analytics) alineadas; la key nunca puede ser `phx_` (personal) ni `phs_` (secret).
 
 ---
 

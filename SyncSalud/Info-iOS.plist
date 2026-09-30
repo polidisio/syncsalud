@@ -41,6 +41,10 @@
 			<string>Any</string>
 		</dict>
 	</dict>
+	<key>PostHogAPIKey</key>
+	<string>$(POSTHOG_API_KEY)</string>
+	<key>PostHogHost</key>
+	<string>$(POSTHOG_HOST)</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -75,9 +79,5 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
-	<key>PostHogAPIKey</key>
-	<string>$(POSTHOG_API_KEY)</string>
-	<key>PostHogHost</key>
-	<string>$(POSTHOG_HOST)</string>
 </dict>
 </plist>
