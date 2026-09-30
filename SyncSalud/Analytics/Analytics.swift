@@ -11,6 +11,11 @@ enum Analytics {
     private static var isConfigured = false
 
     static func setup() {
+        #if DEBUG
+        if let key = Bundle.main.object(forInfoDictionaryKey: "PostHogAPIKey") as? String, !key.hasPrefix("phc_") {
+            print("⚠️ Analytics desactivado: PostHogAPIKey debe ser el Project token (phc_…), no una personal API key (phx_…)")
+        }
+        #endif
         guard !isConfigured,
               let key = Bundle.main.object(forInfoDictionaryKey: "PostHogAPIKey") as? String,
               key.hasPrefix("phc_"), key != "phc_REPLACE_ME",
