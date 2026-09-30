@@ -20,8 +20,11 @@ struct OnboardingView: View {
                 iCloudPage
                     .tag(2)
 
-                completionPage
+                analyticsPage
                     .tag(3)
+
+                completionPage
+                    .tag(4)
             }
             #if os(iOS)
             .tabViewStyle(.page(indexDisplayMode: .never))
@@ -52,7 +55,7 @@ struct OnboardingView: View {
 
             Spacer()
 
-            pageIndicator(total: 4, current: 0)
+            pageIndicator(total: 5, current: 0)
 
             Button {
                 withAnimation { currentPage = 1 }
@@ -94,7 +97,7 @@ struct OnboardingView: View {
 
             Spacer()
 
-            pageIndicator(total: 4, current: 1)
+            pageIndicator(total: 5, current: 1)
 
             Button {
                 Task {
@@ -145,7 +148,7 @@ struct OnboardingView: View {
 
             Spacer()
 
-            pageIndicator(total: 4, current: 2)
+            pageIndicator(total: 5, current: 2)
 
             Button {
                 withAnimation { currentPage = 3 }
@@ -160,6 +163,70 @@ struct OnboardingView: View {
             }
             .padding(.horizontal, 32)
             .padding(.bottom, 48)
+        }
+    }
+
+    /// Consentimiento explícito (opt-in): dos botones, nada preseleccionado.
+    private var analyticsPage: some View {
+        VStack(spacing: 32) {
+            Spacer()
+
+            Image(systemName: "chart.bar.xaxis")
+                .font(.system(size: 80))
+                .foregroundStyle(.purple)
+
+            VStack(spacing: 12) {
+                Text("onboarding.analytics.title".localized())
+                    .font(.largeTitle.bold())
+
+                Text("onboarding.analytics.description".localized())
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+
+                Text("onboarding.analytics.reassurance".localized())
+                    .font(.subheadline)
+                    .foregroundStyle(.green)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, 24)
+
+            Spacer()
+
+            pageIndicator(total: 5, current: 3)
+
+            VStack(spacing: 12) {
+                Button {
+                    Analytics.setEnabled(true)
+                    withAnimation { currentPage = 4 }
+                } label: {
+                    Text("onboarding.analytics.allow".localized())
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Color.blue)
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+
+                Button {
+                    Analytics.setEnabled(false)
+                    withAnimation { currentPage = 4 }
+                } label: {
+                    Text("onboarding.analytics.decline".localized())
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+
+                Text("onboarding.analytics.hint".localized())
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 32)
+            .padding(.bottom, 32)
         }
     }
 
@@ -183,7 +250,7 @@ struct OnboardingView: View {
 
             Spacer()
 
-            pageIndicator(total: 4, current: 3)
+            pageIndicator(total: 5, current: 4)
 
             Button {
                 hasCompletedOnboarding = true

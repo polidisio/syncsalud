@@ -181,3 +181,10 @@
 "workouts.search.prompt" = "Buscar por tipo";
 "dashboard.vault.lastMirror" = "Vault: %@";
 "vault.share.count" = "Compartir %d";
+
+"onboarding.analytics.title" = "Ayuda a mejorar Synctrackers";
+"onboarding.analytics.description" = "Comparte un uso anónimo: cuántas veces sincronizas, qué pantallas usas y los errores. No se asocia a ti.";
+"onboarding.analytics.reassurance" = "Nunca se envían tus datos de salud, entrenamientos ni ubicación.";
+"onboarding.analytics.allow" = "Compartir uso anónimo";
+"onboarding.analytics.decline" = "Ahora no";
+"onboarding.analytics.hint" = "Puedes cambiarlo cuando quieras en Ajustes.";

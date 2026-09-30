@@ -180,3 +180,10 @@
 "workouts.search.prompt" = "Search by type";
 "dashboard.vault.lastMirror" = "Vault: %@";
 "vault.share.count" = "Share %d";
+
+"onboarding.analytics.title" = "Help Improve Synctrackers";
+"onboarding.analytics.description" = "Share anonymous usage: how often you sync, which screens you use and errors. It is not linked to you.";
+"onboarding.analytics.reassurance" = "Your health data, workouts and location are never sent.";
+"onboarding.analytics.allow" = "Share Anonymous Usage";
+"onboarding.analytics.decline" = "Not Now";
+"onboarding.analytics.hint" = "You can change this anytime in Settings.";
