@@ -313,7 +313,6 @@ struct SettingsView: View {
                         }
                     } else {
                         Button("settings.export.startApi") {
-                            LocalAPIServer.shared.configure(with: modelContext)
                             LocalAPIServer.shared.start()
                         }
                     }

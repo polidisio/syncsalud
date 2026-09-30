@@ -135,7 +135,6 @@ enum BackgroundSyncHelper {
             let context = try VaultManager.makeBackgroundContainer().context
 
             let syncManager = HealthSyncManager()
-            syncManager.configure(with: context)
             await syncManager.syncFromHealthKit(force: false)
 
             if let error = syncManager.lastError {

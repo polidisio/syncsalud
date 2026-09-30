@@ -15,16 +15,14 @@ final class LocalAPIServer {
     private let queue = DispatchQueue(label: "com.synctrackers.api", qos: .background)
     private let port: UInt16 = 8080
 
-    private var modelContext: ModelContext?
+    /// Context nuevo por acceso sobre el container compartido: ModelContext no es thread-safe
+    /// y las requests llegan en la cola de Network, no en el main actor.
+    private var modelContext: ModelContext? { ModelContext(AppModelContainer.shared) }
 
     private(set) var isRunning = false
     private(set) var lastError: String?
 
     // MARK: - Lifecycle
-
-    func configure(with context: ModelContext) {
-        self.modelContext = context
-    }
 
     func start() {
         guard !isRunning else { return }
@@ -47,7 +45,9 @@ final class LocalAPIServer {
                     self?.isRunning = false
                     self?.lastError = "Error del listener: \(error.localizedDescription)"
                     print("⚠️ API local error: \(error.localizedDescription)")
-                    // Reintentar en 5 segundos
+                    // Reintentar en 5 segundos, liberando antes el listener fallido
+                    self?.listener?.cancel()
+                    self?.listener = nil
                     DispatchQueue.global().asyncAfter(deadline: .now() + 5) {
                         self?.start()
                     }

@@ -11,7 +11,22 @@ final class HealthSyncManager {
     // MARK: - Properties
 
     private let healthService = HealthKitService()
-    private var modelContext: ModelContext?
+    /// Evita dos syncs simultáneos: se comprueba y marca de forma síncrona, antes de cualquier await
+    /// (`isSyncing` es solo para la UI y se actualiza después en el main actor).
+    private let syncGate = NSLock()
+    private var syncInFlight = false
+
+    private func beginSync() -> Bool {
+        syncGate.withLock {
+            if syncInFlight { return false }
+            syncInFlight = true
+            return true
+        }
+    }
+
+    private func endSync() {
+        syncGate.withLock { syncInFlight = false }
+    }
 
     private(set) var isSyncing = false
     private(set) var lastSyncDate: Date?
@@ -39,12 +54,6 @@ final class HealthSyncManager {
         set { UserDefaults.standard.set(newValue, forKey: "hasDoneInitialSync") }
     }
 
-    // MARK: - Configuración del contexto
-
-    func configure(with context: ModelContext) {
-        self.modelContext = context
-    }
-
     // MARK: - HR Backfill
 
     /// Rellena avgHeartRate en workouts sin HR, en background (máx 200 por ronda).
@@ -60,12 +69,21 @@ final class HealthSyncManager {
             // Context dedicado del container compartido (no el de UI, esto corre en background).
             let context = ModelContext(AppModelContainer.shared)
 
+            // Cursor por startDate: sin él, los workouts que de verdad no tienen HR se re-elegían
+            // en cada ronda y bloqueaban a los más antiguos.
+            let cursor = UserDefaults.standard.object(forKey: "hrBackfillCursor") as? Date ?? .distantFuture
+            let batchSize = 200
             var descriptor = FetchDescriptor<WorkoutRecord>(
-                predicate: #Predicate { $0.avgHeartRate == nil },
+                predicate: #Predicate { $0.avgHeartRate == nil && $0.startDate < cursor },
                 sortBy: [SortDescriptor(\.startDate, order: .reverse)]
             )
-            descriptor.fetchLimit = 200
+            descriptor.fetchLimit = batchSize
             let records = (try? context.fetch(descriptor)) ?? []
+            if let last = records.last, records.count == batchSize {
+                UserDefaults.standard.set(last.startDate, forKey: "hrBackfillCursor")
+            } else {
+                UserDefaults.standard.removeObject(forKey: "hrBackfillCursor")  // fin: la próxima ronda empieza de nuevo
+            }
 
             print("📊 HR backfill: \(records.count) workouts sin HR")
             var updated = 0
@@ -79,9 +97,7 @@ final class HealthSyncManager {
                     updated += 1
                     let count = updated
                     await MainActor.run { self.backfillProgress = count }
-                }
-                if updated % 10 == 0, updated > 0 {
-                    try? context.save()
+                    if updated % 10 == 0 { try? context.save() }
                 }
             }
             if updated > 0 {
@@ -105,19 +121,20 @@ final class HealthSyncManager {
     ///   - from: Fecha de inicio del rango a sincronizar (nil = automático)
     ///   - to: Fecha de fin del rango a sincronizar (nil = ahora)
     func syncFromHealthKit(force: Bool = false, from: Date? = nil, to: Date? = nil) async {
-        guard !isSyncing else {
-            print("⚠️ Sync ya en progreso, ignorando...")
-            return
-        }
-
-        // Context dedicado del container compartido. NO usar el modelContext de la UI
-        // (MainActor-bound, no thread-safe): esta función corre fuera del main thread.
-        let modelContext = ModelContext(AppModelContainer.shared)
-
         if !force, let lastSync = lastCompletedSync, Date().timeIntervalSince(lastSync) < 300 {
             print("⏸️ Sync reciente (\(Int(Date().timeIntervalSince(lastSync)))s), saltando")
             return
         }
+
+        guard beginSync() else {
+            print("⚠️ Sync ya en progreso, ignorando...")
+            return
+        }
+        defer { endSync() }
+
+        // Context dedicado del container compartido. NO usar el modelContext de la UI
+        // (MainActor-bound, no thread-safe): esta función corre fuera del main thread.
+        let modelContext = ModelContext(AppModelContainer.shared)
 
         await MainActor.run {
             isSyncing = true
@@ -137,7 +154,7 @@ final class HealthSyncManager {
             await MainActor.run {
                 lastError = "HealthKit no autorizado"
             }
-            logSync(type: SyncLog.SyncType.healthKitImport, count: 0, success: false, error: "HealthKit no autorizado")
+            logSync(context: modelContext, type: SyncLog.SyncType.healthKitImport, count: 0, success: false, error: "HealthKit no autorizado")
             return
         }
 
@@ -182,7 +199,7 @@ final class HealthSyncManager {
             await MainActor.run { lastError = msg }
             // No avanzar lastCompletedSync/hasDoneInitialSync: un fallo real no debe
             // marcarse como sync exitoso ni saltarse el próximo intento.
-            logSync(type: SyncLog.SyncType.healthKitImport, count: 0, success: false, error: msg)
+            logSync(context: modelContext, type: SyncLog.SyncType.healthKitImport, count: 0, success: false, error: msg)
             return
         }
         await MainActor.run { syncProgress = 0.3 }
@@ -193,13 +210,13 @@ final class HealthSyncManager {
             #if os(iOS)
             // Con el móvil bloqueado Salud no es legible y devuelve vacío: no avanzar el cursor.
             if !UIApplication.shared.isProtectedDataAvailable {
-                logSync(type: SyncLog.SyncType.healthKitImport, count: 0, success: false, error: "Datos protegidos no disponibles")
+                logSync(context: modelContext, type: SyncLog.SyncType.healthKitImport, count: 0, success: false, error: "Datos protegidos no disponibles")
                 return
             }
             #endif
             lastCompletedSync = syncStart
             hasDoneInitialSync = true
-            logSync(type: SyncLog.SyncType.healthKitImport, count: 0, success: true)
+            logSync(context: modelContext, type: SyncLog.SyncType.healthKitImport, count: 0, success: true)
             return
         }
 
@@ -212,7 +229,10 @@ final class HealthSyncManager {
         var skipCount = 0
         var updatedCount = 0
 
+        var cancelled = false
         for (index, hkWorkout) in workouts.enumerated() {
+            // BG task expirada: parar, guardar lo hecho y NO avanzar el cursor
+            if Task.isCancelled { cancelled = true; break }
             let hkID = hkWorkout.uuid.uuidString
 
             if let record = existing[hkID] {
@@ -248,7 +268,7 @@ final class HealthSyncManager {
                 } catch {
                     let msg = "Error en save parcial: \(error.localizedDescription)"
                     print("⚠️ \(msg)")
-                    logSync(type: SyncLog.SyncType.healthKitImport, count: newCount, success: false, error: msg)
+                    logSync(context: modelContext, type: SyncLog.SyncType.healthKitImport, count: newCount, success: false, error: msg)
                 }
             }
 
@@ -257,6 +277,13 @@ final class HealthSyncManager {
         }
 
         // 7. Guardar final
+        if cancelled {
+            try? modelContext.save()
+            let msg = "Sync cancelado antes de terminar"
+            await MainActor.run { lastError = msg }
+            logSync(context: modelContext, type: SyncLog.SyncType.healthKitImport, count: newCount, success: false, error: msg)
+            return
+        }
         do {
             try modelContext.save()
             let now = Date()
@@ -268,8 +295,12 @@ final class HealthSyncManager {
                 lastSyncCount = finalCount
                 syncProgress = 1.0
             }
-            logSync(type: SyncLog.SyncType.healthKitImport, count: finalCount, success: true)
+            logSync(context: modelContext, type: SyncLog.SyncType.healthKitImport, count: finalCount, success: true)
             print("✅ Sync completado: \(finalCount) nuevos, \(updatedCount) actualizados, \(skipCount) sin cambios")
+            if finalCount > 0 {
+                // Otro dispositivo pudo insertar el mismo workout vía CloudKit mientras tanto
+                cleanDuplicates(context: modelContext)
+            }
             if finalCount > 0 || updatedCount > 0 {
                 await refreshVault(context: modelContext)
             }
@@ -277,7 +308,7 @@ final class HealthSyncManager {
             let msg = "Error al guardar: \(error.localizedDescription)"
             let finalCount = newCount
             await MainActor.run { lastError = msg }
-            logSync(type: SyncLog.SyncType.healthKitImport, count: finalCount, success: false, error: msg)
+            logSync(context: modelContext, type: SyncLog.SyncType.healthKitImport, count: finalCount, success: false, error: msg)
         }
     }
 
@@ -348,18 +379,16 @@ final class HealthSyncManager {
         record.updatedAt = Date()
     }
 
-    private func logSync(type: String, count: Int, success: Bool, error: String? = nil) {
+    private func logSync(context: ModelContext, type: String, count: Int, success: Bool, error: String? = nil) {
         // Solo contadores y booleanos: el texto del error puede contener datos del usuario.
         Analytics.track("sync_completed", ["type": type, "count": count, "success": success])
-        guard let modelContext else { return }
-
         let log = SyncLog(
             type: type,
             workoutsCount: count,
             success: success,
             errorDescription: error
         )
-        modelContext.insert(log)
-        try? modelContext.save()
+        context.insert(log)
+        try? context.save()
     }
 }

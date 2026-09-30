@@ -65,7 +65,6 @@ struct ContentView: View {
         }
         .tint(.accentColor)
         .onAppear {
-            syncManager.configure(with: modelContext)
         }
     }
 
@@ -98,10 +97,8 @@ struct ContentView: View {
             }
         }
         .onAppear {
-            syncManager.configure(with: modelContext)
 
             #if os(macOS)
-            LocalAPIServer.shared.configure(with: modelContext)
             #endif
         }
     }
