@@ -131,23 +131,17 @@ enum BackgroundSyncHelper {
             return false
         }
 
-        do {
-            let context = try VaultManager.makeBackgroundContainer().context
+        // syncFromHealthKit crea su propio ModelContext sobre el container compartido
+        let syncManager = HealthSyncManager()
+        await syncManager.syncFromHealthKit(force: false)
 
-            let syncManager = HealthSyncManager()
-            await syncManager.syncFromHealthKit(force: false)
-
-            if let error = syncManager.lastError {
-                print("⚠️ Background sync error: \(error)")
-                return false
-            }
-
-            print("✅ Background sync completado: \(syncManager.lastSyncCount) workouts")
-            return true
-        } catch {
-            print("❌ Background sync: error al crear container: \(error.localizedDescription)")
+        if let error = syncManager.lastError {
+            print("⚠️ Background sync error: \(error)")
             return false
         }
+
+        print("✅ Background sync completado: \(syncManager.lastSyncCount) workouts")
+        return true
     }
 }
 
