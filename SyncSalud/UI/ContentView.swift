@@ -31,11 +31,14 @@ struct ContentView: View {
     }
 
     var body: some View {
-        #if os(macOS)
-        macOSLayout
-        #else
-        iOSLayout
-        #endif
+        Group {
+            #if os(macOS)
+            macOSLayout
+            #else
+            iOSLayout
+            #endif
+        }
+        .onChange(of: selectedTab) { _, tab in Analytics.screen("\(tab)") }
     }
 
     // MARK: - iOS

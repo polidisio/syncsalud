@@ -316,6 +316,8 @@ final class HealthSyncManager {
     }
 
     private func logSync(type: String, count: Int, success: Bool, error: String? = nil) {
+        // Solo contadores y booleanos: el texto del error puede contener datos del usuario.
+        Analytics.track("sync_completed", ["type": type, "count": count, "success": success])
         guard let modelContext else { return }
 
         let log = SyncLog(

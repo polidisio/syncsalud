@@ -127,6 +127,8 @@ final class LocalAPIServer {
         // Separar path de query string
         let pathAndQuery = pathWithQuery.components(separatedBy: "?")
         let path = pathAndQuery[0]
+        // Solo la ruta, sin query ni UUID.
+        Analytics.track("api_request", ["route": path.hasPrefix("/v1/workouts/") && !["/v1/workouts/latest"].contains(path) ? "/v1/workouts/:id" : path])
         let queryItems = pathAndQuery.count > 1 ? parseQuery(pathAndQuery[1]) : [:]
 
         switch path {

@@ -187,6 +187,7 @@ struct OnboardingView: View {
 
             Button {
                 hasCompletedOnboarding = true
+                Analytics.track("onboarding_completed")
             } label: {
                 Text("onboarding.complete.button".localized())
                     .font(.headline)

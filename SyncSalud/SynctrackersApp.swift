@@ -42,6 +42,10 @@ struct SynctrackersApp: App {
 
     let container: ModelContainer = AppModelContainer.shared
 
+    init() {
+        Analytics.setup()
+    }
+
     #if os(iOS)
     @UIApplicationDelegateAdaptor(SyncAppDelegate.self) var appDelegate
     #endif

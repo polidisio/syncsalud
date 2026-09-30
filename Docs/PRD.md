@@ -19,7 +19,7 @@ SyncSalud es una aplicación nativa para iOS y macOS que extrae automáticamente
 - Sincronizar automáticamente entre iPhone y Mac mediante CloudKit
 - Exponer una API REST local en macOS para que agentes de IA consulten los datos
 - Permitir exportación manual a JSON
-- Funcionar offline-first, sin dependencia de servidores externos
+- Funcionar offline-first, sin dependencia de servidores externos (salvo analíticas anónimas opt-in)
 - Costo operativo: $0 (excepto Apple Developer Program, $99/año si se distribuye)
 
 ---

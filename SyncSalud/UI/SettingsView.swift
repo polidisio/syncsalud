@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(CloudSyncStatusMonitor.self) private var cloudSyncStatus
     @Environment(\.modelContext) private var modelContext
 
+    @AppStorage(Analytics.consentKey) private var analyticsEnabled = false
     @State private var backgroundSyncEnabled: Bool = BackgroundSyncManager.shared.isBackgroundSyncEnabled
     @State private var syncIntervalHours: Double = BackgroundSyncManager.shared.minimumSyncInterval / 3600
     @State private var exportError: String?
@@ -212,6 +213,7 @@ struct SettingsView: View {
                     Toggle("settings.sync.background", isOn: $backgroundSyncEnabled)
                         .onChange(of: backgroundSyncEnabled) { _, newValue in
                             BackgroundSyncManager.shared.isBackgroundSyncEnabled = newValue
+                            Analytics.track("setting_changed", ["name": "background_sync", "value": newValue])
                         }
 
                     if backgroundSyncEnabled {
@@ -322,6 +324,17 @@ struct SettingsView: View {
                     Text("settings.export.api.title".localized())
                 }
                 #endif
+
+                Section {
+                    Toggle("settings.analytics.toggle", isOn: $analyticsEnabled)
+                        .onChange(of: analyticsEnabled) { _, newValue in
+                            Analytics.setEnabled(newValue)
+                        }
+                } header: {
+                    Text("settings.analytics.title".localized())
+                } footer: {
+                    Text("settings.analytics.hint".localized())
+                }
 
                 Section {
                     HStack {
@@ -463,6 +476,7 @@ struct ExportFilterSheet: View {
         let types = selectedWorkoutTypes.isEmpty ? nil : Array(selectedWorkoutTypes)
 
         let url = exporter.exportFilteredJSON(from: from, to: to, workoutTypes: types, summaryOnly: summaryOnly)
+        Analytics.track("export_done", ["success": url != nil, "summary_only": summaryOnly])
         onExport(url)
     }
 }

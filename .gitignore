@@ -48,3 +48,6 @@ syncsalud_*.json
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
+
+# Secrets (API keys)
+Secrets.xcconfig

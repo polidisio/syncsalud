@@ -152,7 +152,9 @@ final class HealthKitService {
             authorizationState = .authorized
             lastError = nil
             print("✅ Autorización HealthKit solicitada correctamente")
+            Analytics.track("healthkit_auth", ["success": true])
         } catch {
+            Analytics.track("healthkit_auth", ["success": false])
             print("❌ Error en requestAuthorization: \(error.localizedDescription)")
             authorizationState = .error(error.localizedDescription)
             lastError = error.localizedDescription

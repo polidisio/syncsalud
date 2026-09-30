@@ -170,3 +170,7 @@
 "healthkit.share.description" = "Synctrackers necesita acceso a tus datos de entrenamiento para sincronizarlos con tus agentes de IA.";
 "healthkit.update.description" = "Synctrackers no escribe datos en HealthKit. Solo lee para mantener tu historial sincronizado.";
 "healthkit.clinical.description" = "Synctrackers no accede a registros clínicos.";
+
+"settings.analytics.title" = "Analíticas";
+"settings.analytics.hint" = "Recuentos de uso anónimos (sin datos de salud) para mejorar la app. Desactivado por defecto.";
+"settings.analytics.toggle" = "Compartir uso anónimo";

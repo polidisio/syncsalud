@@ -169,3 +169,7 @@
 "healthkit.share.description" = "Synctrackers needs access to your workout data to sync with your AI agents.";
 "healthkit.update.description" = "Synctrackers does not write data to HealthKit. It only reads to keep your history synced.";
 "healthkit.clinical.description" = "Synctrackers does not access clinical records.";
+
+"settings.analytics.title" = "Analytics";
+"settings.analytics.hint" = "Anonymous usage counts (no health data) help improve the app. Off by default.";
+"settings.analytics.toggle" = "Share anonymous usage";

@@ -9,6 +9,15 @@ options:
   groupSortPosition: top
   developmentLanguage: es
 
+configFiles:
+  Debug: Secrets.xcconfig
+  Release: Secrets.xcconfig
+
+packages:
+  PostHog:
+    url: https://github.com/PostHog/posthog-ios
+    exactVersion: 3.86.0
+
 settings:
   base:
     SWIFT_VERSION: "5.9"
@@ -26,6 +35,8 @@ targets:
   Synctrackers iOS:
     type: application
     platform: iOS
+    dependencies:
+      - package: PostHog
     sources:
       - path: SyncSalud
         excludes:
@@ -49,6 +60,8 @@ targets:
   SynctrackersMac:
     type: application
     platform: macOS
+    dependencies:
+      - package: PostHog
     sources:
       - path: SyncSalud
         excludes:

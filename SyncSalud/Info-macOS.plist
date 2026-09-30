@@ -33,5 +33,9 @@
 	<string>Synctrackers no escribe datos en HealthKit. Solo lee para mantener tu historial sincronizado.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026. All rights reserved.</string>
+	<key>PostHogAPIKey</key>
+	<string>$(POSTHOG_API_KEY)</string>
+	<key>PostHogHost</key>
+	<string>$(POSTHOG_HOST)</string>
 </dict>
 </plist>

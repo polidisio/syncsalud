@@ -121,7 +121,7 @@ print(f"Calorías: {workout.get('calories', 'N/A')}")
 ## Privacidad
 
 - **Todos los datos viven en tu dispositivo y en tu iCloud privado**
-- No hay backend, no hay tracking, no hay telemetría
+- No hay backend. Analíticas de uso anónimas (PostHog EU) **opt-in**, desactivadas por defecto; nunca incluyen datos de salud
 - La API local solo escucha en `127.0.0.1` — no es accesible desde la red
 - CloudKit usa el contenedor privado de tu Apple ID (cifrado de extremo a extremo)
 - El código está en este repo — auditable y modificable
