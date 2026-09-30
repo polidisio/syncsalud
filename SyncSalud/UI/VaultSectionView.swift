@@ -155,7 +155,7 @@ struct VaultSectionView: View {
                 Spacer()
                 #if os(iOS)
                 if editMode.isEditing && !selection.isEmpty {
-                    Button("Share \(selection.count)") {
+                    Button(String(format: "vault.share.count".localized(), selection.count)) {
                         shareSelectedMonths(months: months)
                     }
                     .font(.caption)

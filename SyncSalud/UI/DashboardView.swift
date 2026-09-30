@@ -4,7 +4,7 @@ import SwiftData
 struct DashboardView: View {
     @Environment(HealthKitService.self) private var healthService
     @Environment(HealthSyncManager.self) private var syncManager
-    @Query private var workouts: [WorkoutRecord]
+    @Query(sort: \WorkoutRecord.startDate, order: .reverse) private var workouts: [WorkoutRecord]
 
     @State private var isSyncing = false
 
@@ -91,7 +91,7 @@ struct DashboardView: View {
                     .foregroundStyle(.red)
                     .lineLimit(2)
             } else if let syncDate = VaultManager.shared.lastICloudSyncDate {
-                Label("Vault: \(syncDate.formatted(date: .omitted, time: .shortened))", systemImage: "icloud.and.arrow.up")
+                Label(String(format: "dashboard.vault.lastMirror".localized(), syncDate.formatted(date: .omitted, time: .shortened)), systemImage: "icloud.and.arrow.up")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -255,9 +255,10 @@ struct DashboardView: View {
         VStack(alignment: .leading, spacing: 12) {
             sectionHeader("dashboard.recent.title".localized(), systemImage: "clock.arrow.circlepath")
 
-            ForEach(recentWorkouts.prefix(5)) { workout in
+            let recent = Array(recentWorkouts.prefix(5))
+            ForEach(recent) { workout in
                 WorkoutRowCompact(workout: workout)
-                if workout.id != recentWorkouts.prefix(5).last?.id {
+                if workout.id != recent.last?.id {
                     Divider()
                 }
             }
@@ -374,9 +375,7 @@ struct DashboardView: View {
         return workouts.filter { $0.startDate >= weekStart }
     }
 
-    private var recentWorkouts: [WorkoutRecord] {
-        workouts.sorted { $0.startDate > $1.startDate }
-    }
+    private var recentWorkouts: [WorkoutRecord] { workouts }  // el @Query ya viene ordenado
 
     private var weekCalories: Double {
         weekWorkouts.compactMap(\.calories).reduce(0, +)
@@ -392,49 +391,12 @@ struct DashboardView: View {
         return "\(minutes)m"
     }
 
-    private var streak: (current: Int, longest: Int, isActiveToday: Bool) {
-        let workoutDays = Set(workouts.map { calendar.startOfDay(for: $0.startDate) })
-        let sortedDays = workoutDays.sorted(by: >)
-
-        guard !sortedDays.isEmpty else { return (0, 0, false) }
-
-        let today = calendar.startOfDay(for: Date())
-        guard let yesterday = calendar.date(byAdding: .day, value: -1, to: today) else {
-            return (0, 0, workoutDays.contains(today))
-        }
-        let isActiveToday = workoutDays.contains(today)
-
-        var currentStreak = 0
-        var checkDate = isActiveToday ? today : yesterday
-
-        for day in sortedDays {
-            if calendar.isDate(day, inSameDayAs: checkDate) {
-                currentStreak += 1
-                guard let prevDay = calendar.date(byAdding: .day, value: -1, to: checkDate) else { break }
-                checkDate = prevDay
-            } else if day < checkDate {
-                break
-            }
-        }
-
-        var longestStreak = 0
-        var tempStreak = 1
-        for i in 1..<sortedDays.count {
-            let diff = calendar.dateComponents([.day], from: sortedDays[i], to: sortedDays[i-1]).day ?? 0
-            if diff == 1 {
-                tempStreak += 1
-            } else {
-                longestStreak = max(longestStreak, tempStreak)
-                tempStreak = 1
-            }
-        }
-        longestStreak = max(longestStreak, tempStreak)
-
-        return (currentStreak, longestStreak, isActiveToday)
+    private var streak: WorkoutStreak {
+        WorkoutStreak(startDates: workouts.map(\.startDate), calendar: calendar)
     }
 
     private var lastWorkoutDate: String {
-        guard let last = workouts.max(by: { $0.startDate < $1.startDate }) else {
+        guard let last = workouts.first else {
             return "dashboard.unknown".localized()
         }
         return last.startDate.formatted(date: .abbreviated, time: .omitted)

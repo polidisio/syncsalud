@@ -15,9 +15,9 @@ struct ContentView: View {
 
         var label: String {
             switch self {
-            case .dashboard: return "Dashboard"
-            case .workouts: return "Entrenamientos"
-            case .settings: return "Ajustes"
+            case .dashboard: return "tab.dashboard".localized()
+            case .workouts: return "tab.workouts".localized()
+            case .settings: return "tab.settings".localized()
             }
         }
 

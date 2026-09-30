@@ -78,15 +78,6 @@ final class HealthKitService {
     private(set) var isLoading = false
     private(set) var lastError: String?
 
-    /// Workout types que Synctrackers lee de HealthKit
-    private let workoutTypesToRead: Set<HKWorkoutActivityType> = [
-        .running, .cycling, .swimming, .walking, .hiking,
-        .yoga, .traditionalStrengthTraining, .functionalStrengthTraining,
-        .socialDance, .cardioDance, .barre, .pilates, .elliptical, .rowing, .stairClimbing,
-        .pilates, .kickboxing, .surfingSports, .tennis,
-        .soccer, .basketball, .other
-    ]
-
     /// Los tipos de cantidad que Synctrackers consulta de verdad.
     /// Solo heartRate: calorías/distancia salen del objeto HKWorkout directo.
     /// Menos tipos = permission sheet más rápido.

@@ -14,7 +14,7 @@ struct WorkoutListView: View {
             listContent
                 .navigationTitle("workouts.title".localized())
                 .navigationBarTitleDisplayMode(.large)
-                .searchable(text: $searchText, prompt: "Buscar por tipo")
+                .searchable(text: $searchText, prompt: "workouts.search.prompt".localized())
                 .toolbar {
                     toolbarSyncButton
                 }

@@ -92,10 +92,6 @@ struct SynctrackersApp: App {
             #if os(macOS)
             LocalAPIServer.shared.start()
             #endif
-
-            #if os(iOS)
-            await setupScheduledExportIfNeeded()
-            #endif
         }
     }
 
@@ -105,14 +101,4 @@ struct SynctrackersApp: App {
         LocalAPIServer.shared.start()
         #endif
     }
-
-    #if os(iOS)
-    @MainActor
-    private func setupScheduledExportIfNeeded() async {
-        // El ModelContext se obtiene a través de syncManager que ya lo tiene
-        // (necesitamos una referencia directa al contexto aquí)
-        // Por ahora el export se programa desde SettingsView cuando el usuario lo activa
-        // Esta función queda como hook futuro
-    }
-    #endif
 }

@@ -174,3 +174,10 @@
 "settings.analytics.title" = "Analíticas";
 "settings.analytics.hint" = "Recuentos de uso anónimos (sin datos de salud) para mejorar la app. Desactivado por defecto.";
 "settings.analytics.toggle" = "Compartir uso anónimo";
+
+"tab.dashboard" = "Dashboard";
+"tab.workouts" = "Entrenamientos";
+"tab.settings" = "Ajustes";
+"workouts.search.prompt" = "Buscar por tipo";
+"dashboard.vault.lastMirror" = "Vault: %@";
+"vault.share.count" = "Compartir %d";

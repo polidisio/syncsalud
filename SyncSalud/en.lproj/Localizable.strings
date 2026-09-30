@@ -173,3 +173,10 @@
 "settings.analytics.title" = "Analytics";
 "settings.analytics.hint" = "Anonymous usage counts (no health data) help improve the app. Off by default.";
 "settings.analytics.toggle" = "Share anonymous usage";
+
+"tab.dashboard" = "Dashboard";
+"tab.workouts" = "Workouts";
+"tab.settings" = "Settings";
+"workouts.search.prompt" = "Search by type";
+"dashboard.vault.lastMirror" = "Vault: %@";
+"vault.share.count" = "Share %d";

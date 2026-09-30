@@ -300,15 +300,11 @@ final class LocalAPIServer {
         let typeCounts = Dictionary(grouping: recentWorkouts, by: { $0.workoutType })
             .mapValues { $0.count }
 
-        // Racha: usamos solo el último año (suficiente para calcular la racha actual)
-        guard let oneYearAgo = calendar.date(byAdding: .year, value: -1, to: now) else {
-            return httpResponse(status: 500, body: #"{"error":"Date calculation failed"}"#)
-        }
-        let streakDescriptor = FetchDescriptor<WorkoutRecord>(
-            predicate: #Predicate { $0.startDate >= oneYearAgo }
-        )
+        // Racha sobre todo el historial (misma lógica que el Dashboard)
+        var streakDescriptor = FetchDescriptor<WorkoutRecord>()
+        streakDescriptor.propertiesToFetch = [\.startDate]
         let streakWorkouts = (try? context.fetch(streakDescriptor)) ?? []
-        let streak = calculateStreak(workouts: streakWorkouts, calendar: calendar)
+        let streak = WorkoutStreak(startDates: streakWorkouts.map(\.startDate), calendar: calendar)
 
         let formatter = ISO8601DateFormatter()
         let lastWorkoutDateString = lastWorkout.map { formatter.string(from: $0.startDate) } ?? ""
@@ -382,57 +378,13 @@ final class LocalAPIServer {
     private func parseQuery(_ queryString: String) -> [String: String] {
         var params: [String: String] = [:]
         for pair in queryString.components(separatedBy: "&") {
-            let kv = pair.components(separatedBy: "=")
+            // maxSplits: 1 → el valor puede contener "=" (p.ej. fechas con offset o base64)
+            let kv = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
             if kv.count == 2 {
-                params[kv[0]] = kv[1].removingPercentEncoding
+                params[String(kv[0])] = String(kv[1]).removingPercentEncoding
             }
         }
         return params
-    }
-
-    private func calculateStreak(workouts: [WorkoutRecord], calendar: Calendar) -> (current: Int, longest: Int, isActiveToday: Bool) {
-        let workoutDays = Set(workouts.map { calendar.startOfDay(for: $0.startDate) })
-        let sortedDays = workoutDays.sorted(by: >)
-
-        guard !sortedDays.isEmpty else {
-            return (0, 0, false)
-        }
-
-        let today = calendar.startOfDay(for: Date())
-        guard let yesterday = calendar.date(byAdding: .day, value: -1, to: today) else {
-            return (0, 0, workoutDays.contains(today))
-        }
-        let isActiveToday = workoutDays.contains(today)
-
-        // Current streak
-        var currentStreak = 0
-        var checkDate = isActiveToday ? today : yesterday
-
-        for day in sortedDays {
-            if calendar.isDate(day, inSameDayAs: checkDate) {
-                currentStreak += 1
-                guard let prevDay = calendar.date(byAdding: .day, value: -1, to: checkDate) else { break }
-                checkDate = prevDay
-            } else if day < checkDate {
-                break
-            }
-        }
-
-        // Longest streak
-        var longestStreak = 0
-        var tempStreak = 1
-        for i in 1..<sortedDays.count {
-            let diff = calendar.dateComponents([.day], from: sortedDays[i], to: sortedDays[i-1]).day ?? 0
-            if diff == 1 {
-                tempStreak += 1
-            } else {
-                longestStreak = max(longestStreak, tempStreak)
-                tempStreak = 1
-            }
-        }
-        longestStreak = max(longestStreak, tempStreak)
-
-        return (currentStreak, longestStreak, isActiveToday)
     }
 
     private func encodeWorkoutsToJSON(_ records: [WorkoutRecord]) -> String {
