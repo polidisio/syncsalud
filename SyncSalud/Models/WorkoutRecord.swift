@@ -89,6 +89,9 @@ final class WorkoutRecord {
 
     /// Origen del dato
     var source: String = "healthkit"
+    /// Bundle de la app que escribió el workout en Salud (com.apple.health…, com.strava…).
+    /// Con el nombre de `source` no basta para distinguir Watch y Strava al deduplicar en los lectores del vault.
+    var sourceBundleID: String? = nil
 
     /// UUID de HealthKit para deduplicación (índice, no unique — CloudKit no soporta unique constraints)
     var healthKitID: String? = nil
@@ -121,6 +124,7 @@ final class WorkoutRecord {
         maxHeartRate: Double? = nil,
         minHeartRate: Double? = nil,
         source: String = "healthkit",
+        sourceBundleID: String? = nil,
         healthKitID: String? = nil,
         metadata: [String: Any]? = nil,
         syncStatus: String = SyncStatus.pending.rawValue
@@ -137,6 +141,7 @@ final class WorkoutRecord {
         self.maxHeartRate = maxHeartRate
         self.minHeartRate = minHeartRate
         self.source = source
+        self.sourceBundleID = sourceBundleID
         self.healthKitID = healthKitID
         if let metadata {
             self.metadataData = try? JSONSerialization.data(withJSONObject: metadata)
@@ -199,6 +204,7 @@ extension WorkoutRecord {
             || distance != fresh.distance
             || workoutType != fresh.workoutType
             || source != fresh.source
+            || sourceBundleID != fresh.sourceBundleID
     }
 
     static func fromHKWorkout(_ workout: HKWorkout) -> WorkoutRecord {
@@ -216,6 +222,7 @@ extension WorkoutRecord {
             distance: distance,
             distanceUnit: distance != nil ? "meters" : nil,
             source: workout.sourceRevision.source.name,
+            sourceBundleID: workout.sourceRevision.source.bundleIdentifier,
             healthKitID: workout.uuid.uuidString,
             syncStatus: SyncStatus.pending.rawValue
         )

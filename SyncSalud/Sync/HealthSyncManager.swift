@@ -376,6 +376,7 @@ final class HealthSyncManager {
         record.distance = fresh.distance
         record.distanceUnit = fresh.distanceUnit
         record.source = fresh.source
+        record.sourceBundleID = fresh.sourceBundleID
         record.updatedAt = Date()
     }
 

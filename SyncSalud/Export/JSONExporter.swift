@@ -244,6 +244,10 @@ final class JSONExporter {
                 "duration": record.duration,
                 "source": record.source
             ]
+            // healthKitID y sourceBundleID permiten a los lectores deduplicar la misma sesión
+            // escrita en Salud por dos apps (Apple Watch + Strava) o reimportada.
+            if let hk = record.healthKitID { dict["healthKitID"] = hk }
+            if let bundle = record.sourceBundleID { dict["sourceBundleID"] = bundle }
             if let cal = record.calories { dict["calories"] = cal }
             if let dist = record.distance {
                 dict["distance"] = dist

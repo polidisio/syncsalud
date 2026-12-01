@@ -415,6 +415,8 @@ final class LocalAPIServer {
             "maxHeartRate": record.maxHeartRate as Any,
             "minHeartRate": record.minHeartRate as Any,
             "source": record.source,
+            "sourceBundleID": record.sourceBundleID as Any,
+            "healthKitID": record.healthKitID as Any,
             "createdAt": formatter.string(from: record.createdAt),
             "updatedAt": formatter.string(from: record.updatedAt)
         ].compactMapValues { $0 }
