@@ -87,6 +87,7 @@ struct SynctrackersApp: App {
 
             if healthService.isAuthorized {
                 await syncManager.syncFromHealthKit()
+                await syncManager.backfillSourceIdentifiersIfNeeded()
             }
 
             #if os(macOS)

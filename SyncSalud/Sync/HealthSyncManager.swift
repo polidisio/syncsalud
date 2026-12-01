@@ -121,6 +121,10 @@ final class HealthSyncManager {
     ///   - from: Fecha de inicio del rango a sincronizar (nil = automático)
     ///   - to: Fecha de fin del rango a sincronizar (nil = ahora)
     func syncFromHealthKit(force: Bool = false, from: Date? = nil, to: Date? = nil) async {
+        // La recuperación diaria va antes del throttle de workouts: abrir la app justo después
+        // de otro sync no debe dejar el vault sin VFC/FC reposo/sueño de hoy
+        await exportDailyHealthIfNeeded(force: force)
+
         if !force, let lastSync = lastCompletedSync, Date().timeIntervalSince(lastSync) < 300 {
             print("⏸️ Sync reciente (\(Int(Date().timeIntervalSince(lastSync)))s), saltando")
             return
@@ -157,10 +161,6 @@ final class HealthSyncManager {
             logSync(context: modelContext, type: SyncLog.SyncType.healthKitImport, count: 0, success: false, error: "HealthKit no autorizado")
             return
         }
-
-        // 1b. Recuperación diaria (FC reposo, VFC, sueño) al vault: va aparte de los workouts y se
-        // exporta aunque no haya entrenos nuevos
-        await DailyHealthExporter.export(using: healthService)
 
         // 2. Determinar fecha de inicio y fin
         // Prioridad: parámetros explícitos > lógica automática
@@ -314,6 +314,29 @@ final class HealthSyncManager {
             await MainActor.run { lastError = msg }
             logSync(context: modelContext, type: SyncLog.SyncType.healthKitImport, count: finalCount, success: false, error: msg)
         }
+    }
+
+    // MARK: - Recuperación diaria
+
+    private static let dailyHealthExportKey = "lastDailyHealthExport"
+
+    /// Exporta health-daily.json como mucho una vez por hora (o siempre con `force`).
+    func exportDailyHealthIfNeeded(force: Bool = false) async {
+        let last = UserDefaults.standard.object(forKey: Self.dailyHealthExportKey) as? Date
+        if !force, let last, Date().timeIntervalSince(last) < 3600 { return }
+        await healthService.requestAuthorization()
+        guard healthService.isAuthorized else { return }
+        await DailyHealthExporter.export(using: healthService)
+        UserDefaults.standard.set(Date(), forKey: Self.dailyHealthExportKey)
+    }
+
+    /// Una vez por instalación de 1.3: sync completo para que los workouts antiguos guarden
+    /// healthKitID y sourceBundleID (solo se actualizan los que se releen de Salud).
+    func backfillSourceIdentifiersIfNeeded() async {
+        let key = "backfill.sourceBundleID.v1"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        await syncFromHealthKit(force: true)
+        if lastError == nil { UserDefaults.standard.set(true, forKey: key) }
     }
 
     // MARK: - Helpers
