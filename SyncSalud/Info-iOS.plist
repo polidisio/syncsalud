@@ -25,6 +25,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Synctrackers lee tus entrenamientos, tu FC en reposo, tu variabilidad cardíaca y tu sueño para sincronizarlos con tus agentes de IA y con SyncSalud Coach.</string>
 	<key>NSHealthUpdateUsageDescription</key>
