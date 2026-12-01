@@ -158,6 +158,10 @@ final class HealthSyncManager {
             return
         }
 
+        // 1b. Recuperación diaria (FC reposo, VFC, sueño) al vault: va aparte de los workouts y se
+        // exporta aunque no haya entrenos nuevos
+        await DailyHealthExporter.export(using: healthService)
+
         // 2. Determinar fecha de inicio y fin
         // Prioridad: parámetros explícitos > lógica automática
         let fromDate: Date?

@@ -294,6 +294,19 @@ final class VaultManager {
         return readMonth(yearMonth)
     }
 
+    /// Escribe un archivo auxiliar en la raíz del vault (local y espejo iCloud), p. ej. health-daily.json.
+    func writeAuxiliary(fileName: String, data: Data) async {
+        await resolveICloudContainerIfNeeded()
+        _ = ensureDirectories()
+        for root in [localVaultURL, iCloudVaultURL].compactMap({ $0 }) {
+            do {
+                try writeWithCoordinator(data: data, to: root.appendingPathComponent(fileName))
+            } catch {
+                print("Vault: no se pudo escribir \(fileName) en \(root.lastPathComponent): \(error.localizedDescription)")
+            }
+        }
+    }
+
     // MARK: - Background container helper
 
     /// Devuelve un ModelContext nuevo sobre el container compartido único.

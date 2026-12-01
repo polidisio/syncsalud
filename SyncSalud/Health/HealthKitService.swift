@@ -79,11 +79,13 @@ final class HealthKitService {
     private(set) var lastError: String?
 
     /// Los tipos de cantidad que Synctrackers consulta de verdad.
-    /// Solo heartRate: calorías/distancia salen del objeto HKWorkout directo.
-    /// Menos tipos = permission sheet más rápido.
+    /// heartRate para el pulso de cada workout; FC en reposo y VFC para la recuperación diaria
+    /// (calorías/distancia salen del objeto HKWorkout directo).
     private var quantityTypesToRead: Set<HKQuantityType> {
         [
-            HKQuantityType(.heartRate)
+            HKQuantityType(.heartRate),
+            HKQuantityType(.restingHeartRate),
+            HKQuantityType(.heartRateVariabilitySDNN)
         ]
     }
 
@@ -126,7 +128,7 @@ final class HealthKitService {
         }
 
         // Construir tipos a leer: workouts + quantity types
-        var readTypes: Set<HKObjectType> = [HKObjectType.workoutType()]
+        var readTypes: Set<HKObjectType> = [HKObjectType.workoutType(), HKCategoryType(.sleepAnalysis)]
         readTypes.formUnion(quantityTypesToRead)
 
         do {
@@ -255,5 +257,77 @@ final class HealthKitService {
             }
             healthStore.execute(query)
         }
+    }
+
+    // MARK: - Recuperación diaria (FC en reposo, VFC, sueño)
+
+    /// Media diaria de una cantidad (lpm o ms) desde `start`, por día natural.
+    func fetchDailyAverages(_ id: HKQuantityTypeIdentifier, unit: HKUnit, from start: Date) async -> [Date: Double] {
+        guard isAvailable, isAuthorized, let healthStore else { return [:] }
+        let cal = Calendar.current
+        let anchor = cal.startOfDay(for: start)
+        return await withCheckedContinuation { continuation in
+            let resumer = OnceResumer(continuation, default: [Date: Double]())
+            Task { try? await Task.sleep(for: .seconds(15)); resumer.finish(nil) }
+            let query = HKStatisticsCollectionQuery(
+                quantityType: HKQuantityType(id),
+                quantitySamplePredicate: HKQuery.predicateForSamples(withStart: anchor, end: Date()),
+                options: .discreteAverage,
+                anchorDate: anchor,
+                intervalComponents: DateComponents(day: 1)
+            )
+            query.initialResultsHandler = { _, collection, _ in
+                var out: [Date: Double] = [:]
+                collection?.enumerateStatistics(from: anchor, to: Date()) { stats, _ in
+                    if let v = stats.averageQuantity()?.doubleValue(for: unit) { out[stats.startDate] = v }
+                }
+                resumer.finish(out)
+            }
+            healthStore.execute(query)
+        }
+    }
+
+    /// Horas dormidas por noche, asignadas al día en que te despiertas.
+    /// Une los intervalos de todas las fuentes (Watch, iPhone, apps) para no contar dos veces la misma noche.
+    func fetchSleepHours(from start: Date) async -> [Date: Double] {
+        guard isAvailable, isAuthorized, let healthStore else { return [:] }
+        let asleep: Set<Int> = [
+            HKCategoryValueSleepAnalysis.asleepUnspecified.rawValue,
+            HKCategoryValueSleepAnalysis.asleepCore.rawValue,
+            HKCategoryValueSleepAnalysis.asleepDeep.rawValue,
+            HKCategoryValueSleepAnalysis.asleepREM.rawValue
+        ]
+        let samples: [HKCategorySample] = await withCheckedContinuation { continuation in
+            let resumer = OnceResumer(continuation, default: [HKCategorySample]())
+            Task { try? await Task.sleep(for: .seconds(15)); resumer.finish(nil) }
+            let query = HKSampleQuery(
+                sampleType: HKCategoryType(.sleepAnalysis),
+                predicate: HKQuery.predicateForSamples(withStart: start, end: Date()),
+                limit: HKObjectQueryNoLimit,
+                sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]
+            ) { _, results, _ in
+                resumer.finish((results as? [HKCategorySample]) ?? [])
+            }
+            healthStore.execute(query)
+        }
+        return Self.sleepHoursByWakeDay(samples.filter { asleep.contains($0.value) }.map { ($0.startDate, $0.endDate) })
+    }
+
+    /// Une intervalos solapados y suma la duración por día de despertar (fecha de fin de cada tramo unido).
+    static func sleepHoursByWakeDay(_ intervals: [(Date, Date)]) -> [Date: Double] {
+        let sorted = intervals.sorted { $0.0 < $1.0 }
+        var merged: [(Date, Date)] = []
+        for (s, e) in sorted {
+            if let last = merged.last, s <= last.1 {
+                merged[merged.count - 1].1 = max(last.1, e)
+            } else {
+                merged.append((s, e))
+            }
+        }
+        var out: [Date: Double] = [:]
+        for (s, e) in merged {
+            out[Calendar.current.startOfDay(for: e), default: 0] += e.timeIntervalSince(s) / 3600
+        }
+        return out
     }
 }
