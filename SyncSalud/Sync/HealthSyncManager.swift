@@ -233,6 +233,8 @@ final class HealthSyncManager {
         var skipCount = 0
         var updatedCount = 0
 
+        // Los entrenos de los últimos 60 días siempre llevan pulso (el Coach lo usa para FC media, zonas y TRIMP)
+        let hrRecentCutoff = Calendar.current.date(byAdding: .day, value: -60, to: Date()) ?? .distantPast
         var cancelled = false
         for (index, hkWorkout) in workouts.enumerated() {
             // BG task expirada: parar, guardar lo hecho y NO avanzar el cursor
@@ -241,12 +243,19 @@ final class HealthSyncManager {
 
             if let record = existing[hkID] {
                 // Ya existe: actualizar solo si Salud lo modificó (p.ej. Strava reescribe el workout)
+                var changed = false
                 if record.differs(from: hkWorkout) {
                     updateRecord(record, from: hkWorkout)
-                    updatedCount += 1
-                } else {
-                    skipCount += 1
+                    changed = true
                 }
+                // Pulso pendiente en entrenos recientes (entraron en un sync grande sin HR)
+                if record.avgHeartRate == nil, hkWorkout.startDate > hrRecentCutoff,
+                   let avgHR = await healthService.fetchAverageHeartRate(for: hkWorkout) {
+                    record.avgHeartRate = avgHR
+                    record.updatedAt = Date()
+                    changed = true
+                }
+                if changed { updatedCount += 1 } else { skipCount += 1 }
                 continue
             }
 
@@ -255,7 +264,7 @@ final class HealthSyncManager {
 
             // HR solo en syncs incrementales pequeños — syncs iniciales grandes (≥20 workouts)
             // se saltean para no bloquear UI; los syncs siguientes añaden pocos y sí buscan HR
-            if workouts.count < 20 {
+            if workouts.count < 20 || hkWorkout.startDate > hrRecentCutoff {
                 if let avgHR = await healthService.fetchAverageHeartRate(for: hkWorkout) {
                     record.avgHeartRate = avgHR
                 }
@@ -333,7 +342,7 @@ final class HealthSyncManager {
     /// Una vez por instalación de 1.3: sync completo para que los workouts antiguos guarden
     /// healthKitID y sourceBundleID (solo se actualizan los que se releen de Salud).
     func backfillSourceIdentifiersIfNeeded() async {
-        let key = "backfill.sourceBundleID.v1"
+        let key = "backfill.full.v2-hr"
         guard !UserDefaults.standard.bool(forKey: key) else { return }
         await syncFromHealthKit(force: true)
         if lastError == nil { UserDefaults.standard.set(true, forKey: key) }
