@@ -26,11 +26,11 @@
 		<true/>
 	</dict>
 	<key>NSHealthClinicalHealthRecordsShareUsageDescription</key>
-	<string>Synctrackers no accede a registros clínicos.</string>
+	<string>Esta app no accede a registros clínicos.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Synctrackers lee tus entrenamientos, tu FC en reposo, tu variabilidad cardíaca y tu sueño para sincronizarlos con tus agentes de IA y con SyncSalud Coach.</string>
+	<string>Esta app lee de Salud tus entrenamientos, tu FC en reposo, tu variabilidad cardíaca (VFC) y tu sueño para sincronizarlos con tus agentes de IA y con SyncSalud Coach. Solo lectura.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Synctrackers no escribe datos en HealthKit. Solo lee para mantener tu historial sincronizado.</string>
+	<string>Esta app no escribe datos en Salud. Solo lee para mantener tu historial sincronizado.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026. All rights reserved.</string>
 	<key>PostHogAPIKey</key>

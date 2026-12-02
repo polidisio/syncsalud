@@ -4,7 +4,7 @@
 "onboarding.welcome.button" = "Comenzar";
 
 "onboarding.health.title" = "Acceso a Apple Health";
-"onboarding.health.description" = "Synctrackers necesita leer tus workouts\npara sincronizarlos y hacer backup.";
+"onboarding.health.description" = "Necesitamos leer tus workouts, FC en reposo,\nVFC y sueño para sincronizarlos y hacer backup.";
 "onboarding.health.reassurance" = "Solo lectura. Nunca modificamos tus datos.";
 "onboarding.health.grant" = "Conceder Permiso";
 "onboarding.health.skip" = "Omitir";

@@ -1,0 +1,3 @@
+"NSHealthShareUsageDescription" = "Esta app lee de Salud tus entrenamientos, tu FC en reposo, tu variabilidad cardíaca (VFC) y tu sueño para sincronizarlos con tus agentes de IA y con SyncSalud Coach. Solo lectura.";
+"NSHealthUpdateUsageDescription" = "Esta app no escribe datos en Salud. Solo lee para mantener tu historial sincronizado.";
+"NSHealthClinicalHealthRecordsShareUsageDescription" = "Esta app no accede a registros clínicos.";

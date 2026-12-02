@@ -1,0 +1,3 @@
+"NSHealthShareUsageDescription" = "This app reads your workouts, resting heart rate, heart rate variability (HRV) and sleep from Health to sync them with your AI agents and SyncSalud Coach. Read-only.";
+"NSHealthUpdateUsageDescription" = "This app does not write data to Health. It only reads to keep your history synced.";
+"NSHealthClinicalHealthRecordsShareUsageDescription" = "This app does not access clinical records.";

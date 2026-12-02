@@ -4,7 +4,7 @@
 "onboarding.welcome.button" = "Get Started";
 
 "onboarding.health.title" = "Apple Health Access";
-"onboarding.health.description" = "Synctrackers needs to read your workouts\nto sync them and create backups.";
+"onboarding.health.description" = "We need to read your workouts, resting heart rate,\nHRV and sleep to sync them and create backups.";
 "onboarding.health.reassurance" = "Read-only. We never modify your data.";
 "onboarding.health.grant" = "Continue";
 

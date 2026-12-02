@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 
 ## [Unreleased]
 
+### 1.3 (build 5)
+- **Recuperación diaria** (FC en reposo, VFC, sueño, últimos 90 días) exportada a `health-daily.json` en el vault; se exporta antes del throttle del sync y como mucho una vez por hora.
+- `WorkoutRecord.sourceBundleID` (campo nuevo de CloudKit, ya desplegado en Production) y `healthKitID` exportados en vault y API para deduplicar Watch/Strava.
+- Backfill único por instalación (`backfill.full.v2-hr`): sync completo forzado para rellenar `sourceBundleID` y pulso.
+- Los entrenos de los últimos 60 días siempre buscan pulso, también en syncs grandes.
+- Permisos de Salud (lectura de FC en reposo, VFC y sueño) con textos localizados en inglés y español (`InfoPlist.strings`); el onboarding los menciona.
+- `ITSAppUsesNonExemptEncryption = false`.
+
 ### Added
 - **Analíticas de uso (PostHog EU), opt-in.** Wrapper `SyncSalud/Analytics/Analytics.swift`; consentimiento explícito en el onboarding ("Compartir uso anónimo" / "Ahora no") y toggle en Ajustes, desactivado por defecto. Eventos: `sync_completed`, `healthkit_auth`, `export_done`, `setting_changed`, `onboarding_completed`, `api_request` (solo ruta), `$screen` y ciclo de vida. Nunca se envían datos de salud. API key vía `Secrets.xcconfig` (gitignored) → Info.plist; `PrivacyInfo.xcprivacy` actualizado. Ver `Docs/ANALYTICS.md`.
 - **Vault automático:** tras cada sync con workouts nuevos o modificados (foreground, background y macOS) `HealthSyncManager` actualiza el vault sin pulsar el botón de Ajustes.
